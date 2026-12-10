@@ -16,14 +16,16 @@ npm run build:extension  # Chrome extension → dist-extension/
 
 ## Use it as a website, an app or a Chrome extension
 
-**Website.** Every push to this branch (or `main`) runs `.github/workflows/deploy.yml`, which tests, builds and publishes `dist/` to GitHub Pages at `https://pujarisonusingh-creator.github.io/parikalak/`. One-time setup: in the repository on GitHub open **Settings → Pages** and set **Source** to **GitHub Actions**, then re-run the workflow from the **Actions** tab. `dist/` also works on any static host (Netlify, Vercel, Cloudflare Pages) as is.
+**Website (Render).** `render.yaml` describes a free Render static site that rebuilds on every push. One-time setup: in the Render dashboard choose **New → Blueprint**, connect this GitHub repository, and press **Apply**. The site appears at `https://parikalak.onrender.com` (Render adds a suffix if that name is taken). `dist/` also works on any other static host as is.
+
+**Checks.** Every push runs `.github/workflows/build.yml` on GitHub: tests, the web build and the extension build. The extension zip is attached to each run.
 
 **App (desktop and phone).** The website is an installable web app that also works offline.
 - Chrome or Edge on a computer: press **install** in the calculator's footer, or the install icon in the address bar. It opens in its own window with a dock or taskbar icon.
 - Android (Chrome): menu → **Add to Home screen** / **Install app**.
 - iPhone or iPad (Safari): Share → **Add to Home Screen**.
 
-**Chrome extension.** Run `npm run build:extension`, or download `parikalak-chrome-extension` from the latest Deploy run on the **Actions** tab and unzip it. Open `chrome://extensions`, turn on **Developer mode**, press **Load unpacked** and choose the folder. Click the toolbar icon (or press **Alt+Shift+K**) for the calculator popup; **expand** opens it full size in a tab. The same zip can be uploaded to the Chrome Web Store developer dashboard to publish it.
+**Chrome extension.** Run `npm run build:extension`, or download `parikalak-chrome-extension` from the latest Build run on the **Actions** tab and unzip it. Open `chrome://extensions`, turn on **Developer mode**, press **Load unpacked** and choose the folder. Click the toolbar icon (or press **Alt+Shift+K**) for the calculator popup; **expand** opens it full size in a tab. This needs no developer account. Listing it on the Chrome Web Store is optional and needs a one-time $5 developer registration.
 
 ## What's inside
 

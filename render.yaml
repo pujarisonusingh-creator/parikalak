@@ -1,0 +1,21 @@
+# Render Blueprint: a free static website, rebuilt automatically on every push.
+# In Render: New → Blueprint → pick this repository → Apply.
+services:
+  - type: web
+    name: parikalak
+    runtime: static
+    branch: claude/cool-pasteur-ayw6d3
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    pullRequestPreviewsEnabled: false
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+    headers:
+      # Always check for a new version of the page and the offline worker, so updates show up straight away.
+      - path: /index.html
+        name: Cache-Control
+        value: no-cache
+      - path: /sw.js
+        name: Cache-Control
+        value: no-cache

@@ -1,6 +1,7 @@
-# Builds and tests on every push, publishes the web app to GitHub Pages,
-# and attaches the Chrome extension zip to the run as a downloadable artifact.
-name: Deploy
+# Checks every push: runs the tests, builds the web app, and builds the Chrome extension.
+# The extension zip is attached to each run (Actions tab → the run → Artifacts) for download.
+# The website itself is hosted on Render, which rebuilds on every push (see render.yaml).
+name: Build
 
 on:
   push:
@@ -9,12 +10,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
   build:
@@ -37,16 +32,3 @@ jobs:
         with:
           name: parikalak-chrome-extension
           path: parikalak-chrome-extension.zip
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
