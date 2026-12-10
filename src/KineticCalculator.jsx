@@ -29,10 +29,11 @@ import {
   Delete,
   Divide,
   Equal,
-  Keyboard,
+  Layers3,
   Minus,
   Percent,
   Plus,
+  Rotate3d,
   RotateCcw,
   ScrollText,
   Trash2,
@@ -752,8 +753,10 @@ const THEMES = {
       border: 'rgba(255,255,255,0.75)',
       borderWidth: 1,
       shadow:
-        'inset 0px 1px 0px rgba(255,255,255,0.95), inset 0px -3px 0px rgba(0,0,0,0.08), 0px 34px 60px rgba(40,38,30,0.30), 0px 8px 18px rgba(40,38,30,0.20)',
+        'inset 0px 1px 0px rgba(255,255,255,0.95), inset 0px -3px 0px rgba(0,0,0,0.08), 0px 0px 0px rgba(40,38,30,0), 0px 0px 0px rgba(40,38,30,0)',
     },
+    body: { edge: '#B4B4AD', edgeHi: '#F7F7F3', thickness: 26, back: '0px 36px 70px rgba(40,38,30,0.38)', material: 'anodised aluminium' },
+    capLift: 0.17,
     display: {
       bg: '#0B0C0B',
       radius: 16,
@@ -843,8 +846,10 @@ const THEMES = {
       border: 'rgba(255,255,255,0.09)',
       borderWidth: 1,
       shadow:
-        'inset 0px 1px 0px rgba(255,255,255,0.12), inset 0px -1px 0px rgba(0,0,0,0.6), 0px 44px 90px rgba(0,0,0,0.7), 0px 0px 70px rgba(40,240,220,0.12)',
+        'inset 0px 1px 0px rgba(255,255,255,0.12), inset 0px -1px 0px rgba(0,0,0,0.6), 0px 0px 0px rgba(0,0,0,0), 0px 0px 70px rgba(40,240,220,0.12)',
     },
+    body: { edge: '#121820', edgeHi: 'rgba(92,242,227,0.75)', thickness: 22, back: '0px 44px 90px rgba(0,0,0,0.75)', material: 'smoked glass' },
+    capLift: 0.13,
     display: {
       bg: 'rgba(2,6,8,0.86)',
       radius: 26,
@@ -934,8 +939,10 @@ const THEMES = {
       border: '#CCFF00',
       borderWidth: 2,
       shadow:
-        'inset 0px 0px 0px rgba(0,0,0,0), inset 0px 0px 0px rgba(0,0,0,0), 12px 12px 0px rgba(204,255,0,1), 0px 0px 0px rgba(0,0,0,0)',
+        'inset 0px 0px 0px rgba(0,0,0,0), inset 0px 0px 0px rgba(0,0,0,0), 0px 0px 0px rgba(204,255,0,0), 0px 0px 0px rgba(0,0,0,0)',
     },
+    body: { edge: '#CCFF00', edgeHi: '#EEFF99', thickness: 32, back: '0px 0px 0px rgba(0,0,0,0)', material: 'raw steel, acid lime' },
+    capLift: 0.2,
     display: {
       bg: '#000000',
       radius: 0,
@@ -1193,9 +1200,10 @@ const Keycap = memo(function Keycap({ id, def, theme, ks, extPressed, pulse, sec
   const capRef = useRef(null);
   const pressed = down || extPressed;
   const k = theme.keys[def.kind];
-  const dx = theme.diagonal ? 1 : 0;
-  const restShadow = capShadow(k, theme.depth, theme.depth * dx);
-  const downShadow = capShadow(k, theme.depth - theme.travel, (theme.depth - theme.travel) * dx);
+  // True 3D key travel: the cap floats `lift` px above the plate on extruded walls and sinks toward it when pressed.
+  const lift = Math.max(5, Math.round(ks * theme.capLift));
+  const capZ = pressed ? Math.round(lift * 0.22) : lift;
+  const capShade = capShadow(k, 0, 0);
 
   const addRipple = useCallback((x, y) => {
     const rid = uid('r');
@@ -1245,8 +1253,8 @@ const Keycap = memo(function Keycap({ id, def, theme, ks, extPressed, pulse, sec
       initial={false}
       animate={{ width: ks, height: ks }}
       transition={theme.springs.ui}
-      className="group relative block select-none outline-none focus-visible:ring-2 focus-visible:ring-offset-2 [-webkit-tap-highlight-color:transparent] [touch-action:manipulation]"
-      style={{ borderRadius: radius, '--tw-ring-color': theme.accent, '--tw-ring-offset-color': 'transparent' }}
+      className="group relative block cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-offset-2 [-webkit-tap-highlight-color:transparent] [touch-action:manipulation]"
+      style={{ borderRadius: radius, transformStyle: 'preserve-3d', '--tw-ring-color': theme.accent, '--tw-ring-offset-color': 'transparent' }}
     >
       {/* base housing — the recessed well the cap travels into */}
       <motion.span
@@ -1255,26 +1263,35 @@ const Keycap = memo(function Keycap({ id, def, theme, ks, extPressed, pulse, sec
         animate={{ backgroundColor: theme.well, boxShadow: theme.wellShadow, borderRadius: radius + 2 }}
         transition={{ duration: 0.6 }}
       />
+      {/* extruded switch walls between plate and cap */}
+      {[1, 2, 3, 4].map((j) => (
+        <motion.span
+          key={j}
+          aria-hidden
+          className="absolute inset-0 block"
+          initial={false}
+          animate={{ z: (capZ * j) / 5, backgroundColor: k.side, borderRadius: radius }}
+          transition={{ z: theme.springs.press, backgroundColor: { duration: 0.55 }, borderRadius: theme.springs.ui }}
+        />
+      ))}
       {/* top cap */}
       <motion.span
         ref={capRef}
         aria-hidden
-        className="absolute inset-x-0 top-0 block overflow-hidden"
-        style={{ bottom: theme.depth, borderStyle: 'solid', borderWidth: theme.id === 'cyber' ? 2 : 1 }}
+        className="absolute inset-0 block overflow-hidden"
+        style={{ borderStyle: 'solid', borderWidth: theme.id === 'cyber' ? 2 : 1 }}
         initial={false}
         animate={{
-          x: pressed && theme.diagonal ? theme.travel : 0,
-          y: pressed ? theme.travel : 0,
-          boxShadow: pressed ? downShadow : restShadow,
+          z: capZ,
+          boxShadow: capShade,
           backgroundColor: k.cap,
           borderColor: k.border,
           color: k.text,
           borderRadius: radius,
         }}
         transition={{
-          x: theme.springs.press,
-          y: theme.springs.press,
-          boxShadow: theme.springs.press,
+          z: theme.springs.press,
+          boxShadow: { duration: 0.5 },
           backgroundColor: { duration: 0.55 },
           borderColor: { duration: 0.55 },
           color: { duration: 0.45 },
@@ -1544,6 +1561,28 @@ function toBase(value) {
   };
 }
 
+/** Callout that fades in next to a layer in exploded view. */
+function ExplodeLabel({ ex, show, theme, index, title, sub, at = '50%' }) {
+  const opacity = useTransform(ex, [0.35, 1], [0, 1]);
+  const x = useTransform(ex, [0, 1], [-24, 0]);
+  if (!show) return null;
+  return (
+    <motion.div
+      aria-hidden
+      className="pointer-events-none absolute left-full flex -translate-y-1/2 items-center gap-[10px] whitespace-nowrap pl-[18px]"
+      style={{ top: at, opacity, x, fontFamily: theme.mono, color: theme.id === 'te' ? '#1D1D1B' : theme.accent }}
+    >
+      <span className="block h-px w-[46px]" style={{ background: 'currentColor', opacity: 0.6 }} />
+      <span className="block h-[7px] w-[7px] rounded-full" style={{ background: theme.accent }} />
+      <span className="text-[11px] leading-[1.35]">
+        <span style={{ color: theme.accent }}>{index}</span> {title}
+        <br />
+        <span style={{ opacity: 0.6 }}>{sub}</span>
+      </span>
+    </motion.div>
+  );
+}
+
 /** Dual-line OLED display. */
 function Display({
   theme,
@@ -1563,8 +1602,11 @@ function Display({
   onCopy,
   shake,
   land,
+  ex,
+  showLabels,
 }) {
   const d = theme.display;
+  const moduleZ = useTransform(ex, (v) => 8 + v * 110);
   const { tokens, justEvaluated, lastExpr, error } = calc;
   const topFs = clamp(ks * 0.27, 13, 18);
   const baseFs = clamp(ks * 0.92, 36, 64);
@@ -1613,7 +1655,19 @@ function Display({
   const statusFs = clamp(ks * 0.15, 9, 10.5);
 
   return (
-    <motion.div animate={shake} className="relative" style={{ contain: 'inline-size' }}>
+    <motion.div animate={shake} className="relative" style={{ contain: 'inline-size', z: moduleZ, transformStyle: 'preserve-3d' }}>
+      {/* module body — the OLED sits on its own carrier board */}
+      {[2, 4, 6, 8].map((zz) => (
+        <motion.div
+          key={zz}
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          style={{ z: -zz }}
+          animate={{ backgroundColor: theme.id === 'cyber' ? '#CCFF00' : theme.id === 'te' ? '#2B2C2B' : '#0A1216', borderRadius: d.radius }}
+          transition={{ duration: 0.6 }}
+        />
+      ))}
+      <ExplodeLabel ex={ex} show={showLabels} theme={theme} index="03" title="OLED module" sub="dual-line · 256 × 64" />
       <motion.div
         className="relative overflow-hidden"
         style={{ borderStyle: 'solid', borderWidth: theme.id === 'cyber' ? 2 : 1, padding: `${clamp(ks * 0.18, 10, 14)}px ${clamp(ks * 0.26, 14, 20)}px` }}
@@ -2109,6 +2163,8 @@ export default function KineticCalculator() {
   const [flight, setFlight] = useState(null);
   const [copied, setCopied] = useState(false);
   const [announce, setAnnounce] = useState('');
+  const [exploded, setExploded] = useState(false);
+  const [orbiting, setOrbiting] = useState(false);
   const vp = useViewport();
   const theme = THEMES[themeId];
 
@@ -2184,7 +2240,8 @@ export default function KineticCalculator() {
   const wingGapFrac = sci ? 0.3 : 0;
   const byW = (Math.min(vp.w, 1200) - 28) / (cols + (cols - 1) * gapFrac + 2 * padFrac + wingGapFrac + 0.1);
   const byH = (vp.h - 300) / (5 + 4 * gapFrac + 2.6);
-  const ks = Math.round(clamp(Math.min(byW, byH), 34, 68));
+  // Desktop fits the whole device on screen; phones keep thumb-sized keys and may scroll a little.
+  const ks = Math.round(clamp(Math.min(byW, vp.w < 700 ? Math.max(byH, 58) : byH), 34, 68));
   const gap = Math.round(ks * gapFrac);
   const pad = Math.round(ks * padFrac);
   const wingGap = Math.round(ks * 0.3);
@@ -2228,9 +2285,61 @@ export default function KineticCalculator() {
     };
   }, [nx, ny, lx, ly, gx, gy]);
 
-  const rotateY = useSpring(useTransform([nx, tiltAmt], ([v, a]) => v * a), theme.springs.tilt);
-  const rotateX = useSpring(useTransform([ny, tiltAmt], ([v, a]) => -v * a * 0.8), theme.springs.tilt);
+  // Pose = resting 3/4 view (or exploded view) + cursor tilt + user orbit.
+  const poseX = useMotionValue(narrow ? 8 : 12);
+  const poseY = useMotionValue(narrow ? -8 : -16);
+  const orbitX = useMotionValue(0);
+  const orbitY = useMotionValue(0);
+  const ex = useMotionValue(0);
+  useEffect(() => {
+    const spring = { type: 'spring', stiffness: 110, damping: 20, mass: 1 };
+    const a = animate(poseX, exploded ? 24 : narrow ? 8 : 12, spring);
+    const b = animate(poseY, exploded ? (narrow ? -16 : -28) : narrow ? -8 : -16, spring);
+    const c = animate(ex, exploded ? 1 : 0, reduce ? { duration: 0 } : spring);
+    return () => [a, b, c].forEach((x) => x.stop());
+  }, [exploded, narrow, reduce, poseX, poseY, ex]);
+
+  // cursor tilt is damped in exploded view so the drawing stays readable
+  const rotateY = useSpring(useTransform([nx, tiltAmt, poseY, orbitY, ex], ([v, a, p, o, e]) => v * a * (1 - e * 0.7) + p + o), theme.springs.tilt);
+  const rotateX = useSpring(useTransform([ny, tiltAmt, poseX, orbitX, ex], ([v, a, p, o, e]) => -v * a * 0.8 * (1 - e * 0.7) + p + o), theme.springs.tilt);
+  const stageScale = useTransform(ex, (v) => 1 - v * (narrow ? 0.24 : 0.2));
   const shadowX = useTransform(rotateY, (v) => -v * 3);
+  const sheenPos = useTransform(rotateY, (v) => 38 - v * 1.6);
+  const sheen = useMotionTemplate`linear-gradient(105deg, transparent ${sheenPos}%, var(--pk-sheen) calc(${sheenPos}% + 9%), transparent calc(${sheenPos}% + 20%))`;
+  const keysZ = useTransform(ex, (v) => v * 60);
+  const deckZ = useTransform(ex, (v) => 3 + v * 165);
+  const footZ = useTransform(ex, (v) => 2 + v * 30);
+
+  /* ---------- drag-to-orbit (turntable) ---------- */
+  const dragRef = useRef(null);
+  useEffect(() => {
+    const move = (e) => {
+      const d = dragRef.current;
+      if (!d || e.pointerId !== d.id) return;
+      // Limits keep pose + orbit + cursor tilt under ~80°, so the face (and its controls) never turns away.
+      orbitY.set(clamp(d.oy + (e.clientX - d.x) * 0.38, -52, 68));
+      orbitX.set(clamp(d.ox - (e.clientY - d.y) * 0.3, -40, 40));
+    };
+    const end = (e) => {
+      if (!dragRef.current || e.pointerId !== dragRef.current.id) return;
+      dragRef.current = null;
+      setOrbiting(false);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+    };
+  }, [orbitX, orbitY]);
+  const startOrbit = (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.target.closest?.('button, [role="radiogroup"], [role="radio"], a, input')) return;
+    dragRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: orbitX.get(), oy: orbitY.get() };
+    setOrbiting(true);
+  };
   const glare = useMotionTemplate`radial-gradient(520px circle at ${lx}% ${ly}%, var(--pk-glare) 0%, transparent 55%)`;
   const rim = useMotionTemplate`radial-gradient(320px circle at ${lx}% ${ly}%, var(--pk-rim) 0%, transparent 70%)`;
   const spotlight = useMotionTemplate`radial-gradient(700px circle at ${gx}px ${gy}px, var(--pk-spot), transparent 62%)`;
@@ -2390,6 +2499,17 @@ export default function KineticCalculator() {
     audio.play('drawer', theme.sound);
     setTapeOpen((o) => !o);
   };
+  const resetView = () => {
+    audio.play('mode', theme.sound);
+    animate(orbitX, 0, { type: 'spring', stiffness: 90, damping: 16 });
+    animate(orbitY, 0, { type: 'spring', stiffness: 90, damping: 16 });
+  };
+  const toggleExplode = () => {
+    audio.play('drawer', theme.sound);
+    animate(orbitX, 0, { type: 'spring', stiffness: 90, damping: 16 });
+    animate(orbitY, 0, { type: 'spring', stiffness: 90, damping: 16 });
+    setExploded((v) => !v);
+  };
   const toggleMute = () => {
     const next = !muted;
     audio.setMuted(next);
@@ -2458,15 +2578,22 @@ export default function KineticCalculator() {
 
   return (
     <div
-      className="relative flex min-h-[100dvh] w-full items-center justify-center overflow-x-hidden px-[14px] py-[28px] antialiased"
+      className="relative flex min-h-[100dvh] w-full select-none items-center justify-center overflow-x-hidden px-[14px] py-[28px] antialiased"
       style={{
         fontFamily: t.ui,
         color: t.ink,
+        cursor: orbiting ? 'grabbing' : 'grab',
+        touchAction: 'pan-y',
         '--pk-glare': t.glare,
         '--pk-rim': t.rim,
         '--pk-spot': t.spot,
+        '--pk-sheen': t.id === 'te' ? 'rgba(255,255,255,0.55)' : t.id === 'obsidian' ? 'rgba(140,255,240,0.09)' : 'rgba(204,255,0,0.07)',
       }}
       onPointerDownCapture={() => audio.unlock()}
+      onPointerDown={startOrbit}
+      onDoubleClick={(e) => {
+        if (!e.target.closest?.('button, [role="radiogroup"]')) resetView();
+      }}
     >
       <Backdrop themeId={themeId} reduce={reduce} spotlight={spotlight} />
 
@@ -2474,13 +2601,13 @@ export default function KineticCalculator() {
         {announce}
       </div>
 
-      <motion.div className="relative z-10" style={{ perspective: 1600 }} animate={{ x: tapeShift }} transition={t.springs.ui}>
-        <motion.div className="relative" style={{ rotateX, rotateY }}>
+      <motion.div className="relative z-10" style={{ perspective: 1150 }} animate={{ x: tapeShift }} transition={t.springs.ui}>
+        <motion.div className="relative" style={{ rotateX, rotateY, scale: stageScale, transformStyle: 'preserve-3d' }}>
           {/* contact shadow on the studio floor */}
           <motion.div
             aria-hidden
             className="pointer-events-none absolute -bottom-[34px] left-[10%] right-[10%] h-[50px] rounded-[50%]"
-            style={{ x: shadowX, background: 'radial-gradient(closest-side, rgba(0,0,0,0.55), transparent)', filter: 'blur(14px)' }}
+            style={{ x: shadowX, z: -60, background: 'radial-gradient(closest-side, rgba(0,0,0,0.55), transparent)', filter: 'blur(14px)' }}
             animate={{ opacity: t.id === 'te' ? 0.55 : t.id === 'obsidian' ? 0.9 : 0 }}
           />
 
@@ -2490,7 +2617,7 @@ export default function KineticCalculator() {
               className="absolute bottom-[56px] top-[56px] z-0"
               style={{ left: '100%', width: TAPE_W }}
               initial={false}
-              animate={{ x: tapeOpen ? 14 : -TAPE_W - 30, opacity: tapeOpen ? 1 : 0, rotateY: tapeOpen ? 0 : -14 }}
+              animate={{ x: tapeOpen ? 14 : -TAPE_W - 30, z: -18, opacity: tapeOpen ? 1 : 0, rotateY: tapeOpen ? 6 : -14 }}
               transition={{ ...t.springs.ui, opacity: { duration: tapeOpen ? 0.15 : 0.35, delay: tapeOpen ? 0 : 0.12 } }}
               aria-hidden={!tapeOpen}
               inert={!tapeOpen ? true : undefined}
@@ -2499,12 +2626,28 @@ export default function KineticCalculator() {
             </motion.div>
           )}
 
-          <motion.div animate={recoil} className="relative z-10">
+          <motion.div animate={recoil} className="relative z-10" style={{ transformStyle: 'preserve-3d' }}>
+           <div ref={chassisRef} className="relative" style={{ transformStyle: 'preserve-3d' }}>
+            {/* solid body: stacked extrusion layers form the side walls */}
+            {Array.from({ length: 16 }, (_, i) => (
+              <div
+                key={i}
+                aria-hidden
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  transform: `translateZ(${-((i + 1) * t.body.thickness) / 16}px)`,
+                  borderRadius: t.chassis.radius,
+                  backgroundColor: i === 0 ? t.body.edgeHi : `color-mix(in srgb, ${t.body.edge} ${100 - Math.round((i / 15) * 42)}%, #000)`,
+                  boxShadow: i === 15 ? t.body.back : 'none',
+                  transition: 'background-color 0.7s, border-radius 0.5s, transform 0.5s, box-shadow 0.7s',
+                }}
+              />
+            ))}
+            <ExplodeLabel ex={ex} show={!narrow} theme={t} index="01" title="Chassis" sub={`${t.body.material} · ${t.body.thickness} mm`} at="90%" />
             <motion.div
-              ref={chassisRef}
-              className="relative overflow-hidden"
+              aria-hidden
+              className="absolute inset-0 overflow-hidden"
               style={{
-                padding: pad,
                 borderStyle: 'solid',
                 backdropFilter: 'blur(26px) saturate(150%)',
                 WebkitBackdropFilter: 'blur(26px) saturate(150%)',
@@ -2550,6 +2693,8 @@ export default function KineticCalculator() {
                   backgroundPosition: `${pad - gap / 2}px ${pad - gap / 2}px`,
                 }}
               />
+              {/* light sheen that sweeps across the face as the body rotates */}
+              <motion.div aria-hidden className="pointer-events-none absolute inset-0 z-20" style={{ background: sheen, mixBlendMode: t.glareBlend }} />
               {/* specular glare that tracks the cursor */}
               <motion.div aria-hidden className="pointer-events-none absolute inset-0 z-20" style={{ background: glare, mixBlendMode: t.glareBlend }} />
               {/* rim light — a 1.5px masked ring lit from the cursor position */}
@@ -2592,7 +2737,11 @@ export default function KineticCalculator() {
                 </motion.span>
               ))}
 
-              <div className="relative z-10">
+            </motion.div>
+
+              <div className="relative z-10" style={{ padding: pad, transformStyle: 'preserve-3d' }}>
+               <motion.div className="relative" style={{ z: deckZ }}>
+                <ExplodeLabel ex={ex} show={!narrow} theme={t} index="04" title="Control deck" sub="theme · mode · tape · audio" />
                 {/* top bar: theme engine + speaker grille + status LED */}
                 <div className="mb-[12px] flex items-center justify-between gap-[12px]">
                   <ThemeSwitch theme={t} themeId={themeId} onChange={changeTheme} />
@@ -2640,6 +2789,7 @@ export default function KineticCalculator() {
                     </MiniKey>
                   </div>
                 </div>
+               </motion.div>
 
                 {/* OLED display */}
                 <Display
@@ -2660,16 +2810,19 @@ export default function KineticCalculator() {
                   onCopy={onCopy}
                   shake={shake}
                   land={land}
+                  ex={ex}
+                  showLabels={!narrow}
                 />
 
                 {/* keypad: scientific wing unfolds from behind the main block */}
-                <div className="mt-[16px] flex justify-center" style={{ perspective: 900 }}>
+                <motion.div className="relative mt-[16px] flex justify-center" style={{ z: keysZ, transformStyle: 'preserve-3d' }}>
+                  <ExplodeLabel ex={ex} show={!narrow} theme={t} index="02" title="Key matrix" sub={`${sci ? 35 : 20} mechanical switches`} />
                   <motion.div
                     className="flex shrink-0 justify-end"
                     initial={false}
                     animate={{ width: sci ? wingW + wingGap : 0 }}
                     transition={t.springs.ui}
-                    style={{ overflow: 'visible' }}
+                    style={{ overflow: 'visible', transformStyle: 'preserve-3d' }}
                   >
                     <AnimatePresence initial={false}>
                       {sci && (
@@ -2677,9 +2830,9 @@ export default function KineticCalculator() {
                           key="wing"
                           className="grid shrink-0 origin-right"
                           style={{ gridTemplateColumns: 'repeat(3, auto)', gap, marginRight: wingGap, transformStyle: 'preserve-3d' }}
-                          initial={{ rotateY: 78, opacity: 0, x: 24 }}
+                          initial={{ rotateY: 100, opacity: 0, x: 24 }}
                           animate={{ rotateY: 0, opacity: 1, x: 0 }}
-                          exit={{ rotateY: 78, opacity: 0, x: 24, transition: { duration: 0.22 } }}
+                          exit={{ rotateY: 100, opacity: 0, x: 24, transition: { duration: 0.26 } }}
                           transition={t.springs.ui}
                         >
                           {SCI_LAYOUT.map((id, n) => {
@@ -2688,6 +2841,7 @@ export default function KineticCalculator() {
                             return (
                               <motion.div
                                 key={id}
+                                style={{ transformStyle: 'preserve-3d' }}
                                 initial={{ opacity: 0, scale: 0.5, rotateX: -50 }}
                                 animate={{ opacity: 1, scale: 1, rotateX: 0 }}
                                 transition={{ ...t.springs.ui, delay: (2 - col) * 0.05 + row * 0.025 }}
@@ -2712,7 +2866,7 @@ export default function KineticCalculator() {
                       )}
                     </AnimatePresence>
                   </motion.div>
-                  <motion.div layout="position" className="grid shrink-0" style={{ gridTemplateColumns: 'repeat(4, auto)', gap }}>
+                  <div className="grid shrink-0" style={{ gridTemplateColumns: 'repeat(4, auto)', gap, transformStyle: 'preserve-3d' }}>
                     {MAIN_LAYOUT.map((id) => (
                       <Keycap
                         key={id}
@@ -2729,21 +2883,44 @@ export default function KineticCalculator() {
                         onRelease={release}
                       />
                     ))}
-                  </motion.div>
-                </div>
+                  </div>
+                </motion.div>
 
-                {/* footer */}
-                <div
+                {/* footer: 3D view controls */}
+                <motion.div
                   className="mt-[16px] flex items-center justify-between gap-[10px] text-[10px] leading-none"
-                  style={{ fontFamily: t.mono, color: t.inkDim, letterSpacing: '0.04em', contain: 'inline-size' }}
+                  style={{ fontFamily: t.mono, color: t.inkDim, letterSpacing: '0.04em', contain: 'inline-size', z: footZ }}
                 >
-                  <span className="flex shrink-0 items-center gap-[6px]">
-                    <Keyboard size={12} strokeWidth={2} /> keyboard live
-                  </span>
-                  <span className="hidden truncate min-[420px]:inline">{sci ? 'letter keys type functions' : 'esc clears · ↵ equals'}</span>
-                </div>
+                  <div className="flex shrink-0 items-center gap-[6px]">
+                    {[
+                      { label: 'orbit', aria: 'Reset 3D view', Icon: Rotate3d, onClick: resetView, active: false },
+                      { label: 'explode', aria: exploded ? 'Assemble device' : 'Exploded view', Icon: Layers3, onClick: toggleExplode, active: exploded },
+                    ].map(({ label, aria, Icon, onClick, active }) => (
+                      <motion.button
+                        key={label}
+                        type="button"
+                        aria-label={aria}
+                        aria-pressed={label === 'explode' ? active : undefined}
+                        onMouseDown={noFocus}
+                        onClick={onClick}
+                        whileTap={{ scale: 0.92 }}
+                        className="flex h-[24px] cursor-pointer items-center gap-[5px] px-[7px] outline-none focus-visible:underline"
+                        style={{
+                          borderRadius: t.id === 'cyber' ? 0 : 99,
+                          border: `1px solid ${active ? t.accent : t.inkDim}`,
+                          background: active ? t.accent : 'transparent',
+                          color: active ? (t.id === 'te' ? '#FFFFFF' : '#000000') : t.inkDim,
+                          transition: 'background 0.3s, color 0.3s, border-color 0.3s',
+                        }}
+                      >
+                        <Icon size={12} strokeWidth={2} /> {label}
+                      </motion.button>
+                    ))}
+                  </div>
+                  <span className="hidden truncate min-[420px]:inline">{orbiting ? 'orbiting…' : 'drag to rotate · double-click resets'}</span>
+                </motion.div>
               </div>
-            </motion.div>
+           </div>
           </motion.div>
 
           {/* narrow screens: the tape drops down beneath the chassis */}
