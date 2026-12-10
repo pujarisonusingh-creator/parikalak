@@ -28,8 +28,10 @@ import {
 import {
   Delete,
   Divide,
+  Download,
   Equal,
   Layers3,
+  Maximize2,
   Minus,
   Percent,
   Plus,
@@ -2144,7 +2146,12 @@ function Backdrop({ themeId, reduce, spotlight }) {
 /* 8. MAIN COMPONENT                                                   */
 /* ================================================================== */
 
-export default function KineticCalculator() {
+/**
+ * Props (all optional):
+ *   compact  — size the device for a small fixed window such as a browser-extension popup.
+ *   onExpand — when given, the footer shows an "expand" button that calls it (e.g. open in a full tab).
+ */
+export default function KineticCalculator({ compact = false, onExpand } = {}) {
   const reduce = useReducedMotion();
   const persisted = useMemo(loadPersisted, []);
   const [themeId, setThemeId] = useState(persisted.theme ?? 'te');
@@ -2232,6 +2239,31 @@ export default function KineticCalculator() {
   if (preview != null) lastPreviewRef.current = preview;
   if (!calc.tokens.length || calc.justEvaluated) lastPreviewRef.current = null;
 
+  /* ---------- installable web app: offer an "install" button when the browser allows it ---------- */
+  const [installPrompt, setInstallPrompt] = useState(null);
+  useEffect(() => {
+    const offer = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    const installed = () => setInstallPrompt(null);
+    window.addEventListener('beforeinstallprompt', offer);
+    window.addEventListener('appinstalled', installed);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', offer);
+      window.removeEventListener('appinstalled', installed);
+    };
+  }, []);
+  const install = useCallback(async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    try {
+      await installPrompt.userChoice;
+    } finally {
+      setInstallPrompt(null);
+    }
+  }, [installPrompt]);
+
   /* ---------- geometry ---------- */
   const narrow = vp.w < 1000;
   const cols = sci ? 7 : 4;
@@ -2239,9 +2271,12 @@ export default function KineticCalculator() {
   const gapFrac = 0.17;
   const wingGapFrac = sci ? 0.3 : 0;
   const byW = (Math.min(vp.w, 1200) - 28) / (cols + (cols - 1) * gapFrac + 2 * padFrac + wingGapFrac + 0.1);
-  const byH = (vp.h - 300) / (5 + 4 * gapFrac + 2.6);
-  // Desktop fits the whole device on screen; phones keep thumb-sized keys and may scroll a little.
-  const ks = Math.round(clamp(Math.min(byW, vp.w < 700 ? Math.max(byH, 58) : byH), 34, 68));
+  const byH = (vp.h - (compact ? (sci ? 275 : 250) : 300)) / (5 + 4 * gapFrac + 2.6);
+  // Desktop fits the whole device on screen; phones keep thumb-sized keys and may scroll a little;
+  // compact windows (extension popup) always fit without scrolling.
+  const ks = compact
+    ? Math.round(clamp(Math.min(byW, byH), 30, 52))
+    : Math.round(clamp(Math.min(byW, vp.w < 700 ? Math.max(byH, 58) : byH), 34, 68));
   const gap = Math.round(ks * gapFrac);
   const pad = Math.round(ks * padFrac);
   const wingGap = Math.round(ks * 0.3);
@@ -2895,7 +2930,9 @@ export default function KineticCalculator() {
                     {[
                       { label: 'orbit', aria: 'Reset 3D view', Icon: Rotate3d, onClick: resetView, active: false },
                       { label: 'explode', aria: exploded ? 'Assemble device' : 'Exploded view', Icon: Layers3, onClick: toggleExplode, active: exploded },
-                    ].map(({ label, aria, Icon, onClick, active }) => (
+                      installPrompt && { label: 'install', aria: 'Install as an app', Icon: Download, onClick: install, active: false },
+                      onExpand && { label: 'expand', aria: 'Open full size in a tab', Icon: Maximize2, onClick: onExpand, active: false },
+                    ].filter(Boolean).map(({ label, aria, Icon, onClick, active }) => (
                       <motion.button
                         key={label}
                         type="button"
@@ -2917,7 +2954,7 @@ export default function KineticCalculator() {
                       </motion.button>
                     ))}
                   </div>
-                  <span className="hidden truncate min-[420px]:inline">{orbiting ? 'orbiting…' : 'drag to rotate · double-click resets'}</span>
+                  <span className={`hidden truncate ${compact || installPrompt ? '' : 'min-[420px]:inline'}`}>{orbiting ? 'orbiting…' : 'drag to rotate · double-click resets'}</span>
                 </motion.div>
               </div>
            </div>

@@ -8,13 +8,22 @@ A hyper-tactile calculator built as an industrial design object. It has mechanic
 
 ```bash
 npm install
+npm run dev              # local dev server
+npm test                 # engine tests
+npm run build            # web app → dist/ (one self-contained index.html + offline/app files)
+npm run build:extension  # Chrome extension → dist-extension/
 ```
 
-```bash
-npm run dev
-```
+## Use it as a website, an app or a Chrome extension
 
-`npm run build` writes one self-contained `dist/index.html`, with all JS and CSS inlined. `npm test` runs the engine tests.
+**Website.** Every push to this branch (or `main`) runs `.github/workflows/deploy.yml`, which tests, builds and publishes `dist/` to GitHub Pages at `https://pujarisonusingh-creator.github.io/parikalak/`. One-time setup: in the repository on GitHub open **Settings → Pages** and set **Source** to **GitHub Actions**, then re-run the workflow from the **Actions** tab. `dist/` also works on any static host (Netlify, Vercel, Cloudflare Pages) as is.
+
+**App (desktop and phone).** The website is an installable web app that also works offline.
+- Chrome or Edge on a computer: press **install** in the calculator's footer, or the install icon in the address bar. It opens in its own window with a dock or taskbar icon.
+- Android (Chrome): menu → **Add to Home screen** / **Install app**.
+- iPhone or iPad (Safari): Share → **Add to Home Screen**.
+
+**Chrome extension.** Run `npm run build:extension`, or download `parikalak-chrome-extension` from the latest Deploy run on the **Actions** tab and unzip it. Open `chrome://extensions`, turn on **Developer mode**, press **Load unpacked** and choose the folder. Click the toolbar icon (or press **Alt+Shift+K**) for the calculator popup; **expand** opens it full size in a tab. The same zip can be uploaded to the Chrome Web Store developer dashboard to publish it.
 
 ## What's inside
 

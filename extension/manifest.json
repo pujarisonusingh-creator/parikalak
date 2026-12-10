@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Parikalak PK-01 Calculator",
+  "short_name": "Parikalak",
+  "version": "0.0.0",
+  "description": "A tactile 3D calculator with mechanical keys, synthesized sound and three material themes.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Parikalak calculator",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Alt+Shift+K" },
+      "description": "Open the calculator"
+    }
+  }
+}

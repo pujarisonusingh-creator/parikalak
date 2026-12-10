@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:extension": "vite build --mode extension",
     "preview": "vite preview",
     "test": "vitest run"
   },
@@ -23,5 +24,5 @@
     "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2"
   },
-  "description": "Parikalak PK-01 — a kinetic, procedural calculator as a single-file React component"
+  "description": "Parikalak PK-01 \u2014 a kinetic, procedural calculator as a single-file React component"
 }
