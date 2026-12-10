@@ -1,0 +1,104 @@
+# Changelog
+
+Every update to Parikalak PK-01: what changed, and why. The newest is at the top.
+
+The version in `package.json` stayed at 1.0.0 until 1.3.0. Versions 1.1.0 to 1.2.1 were numbered afterwards so the history reads in order. Each entry names the commit that holds it.
+
+For the reasoning behind bigger design and engineering choices, see [docs/DECISIONS.md](docs/DECISIONS.md).
+
+---
+
+## 1.3.0 — Friendly error messages, Cloudflare Pages hosting, project docs
+
+*10 Dec 2026*
+
+### Changed
+- **Error messages read like a person wrote them.** The display used to show a shouted code such as `SYNTAX ERROR`. Now it shows a short line in the theme's text face, with the technical name underneath in small brackets:
+
+  | Problem | Main line | Note underneath |
+  | --- | --- | --- |
+  | Expression can't be read | That doesn't add up | (syntax error) |
+  | Divide by zero | Can't divide by nothing | (division by zero) |
+  | Outside a function's range, e.g. `log 0`, `tan 90°` | Off the edge of the map | (domain error) |
+  | Number too big, e.g. `171!` | Too vast to count | (overflow) |
+
+  The shake, red flash, glitch and buzz are unchanged. Screen readers hear both parts.
+  - *Why:* requested. A calculator styled as a design object should explain itself calmly, and keeping the technical term in brackets still tells people exactly what went wrong.
+- **Website hosting moved from Render to Cloudflare Pages.** `render.yaml` is removed. `public/_headers` was added so the host always re-checks the page and the offline worker.
+  - *Why:* Render's free address ends in `onrender.com`, which you didn't want on show. Cloudflare Pages gives `parikalak.pages.dev`, which has no host brand in it, is free with no bandwidth limit, rebuilds on every push, and allows a custom domain later.
+
+### Added
+- `CHANGELOG.md` (this file) and `docs/DECISIONS.md`, for a full record of the changes and the reasons behind them.
+- README sections on sharing before the site is live, and on making changes without a terminal.
+- A test that checks every error code has both a friendly line and a bracketed note (31 tests in all).
+
+---
+
+## 1.2.1 — Build check fixed; Render hosting
+
+*10 Dec 2026 · commit `1579fb8`*
+
+### Fixed
+- **The red ✗ on GitHub.** The GitHub Pages deploy step failed with "Not Found", because GitHub Pages had never been switched on for the repository. Claude can't change that setting.
+  - *Fix:* the workflow (renamed `build.yml`) now only tests and builds the website and the extension, and attaches the extension zip. It passes (green ✓).
+
+### Added
+- `render.yaml` (a Render Blueprint), `.node-version` (Node 22) and `engines` in `package.json`.
+  - *Why:* Render was open in your browser, and a Blueprint deploys with one click. Replaced in 1.3.0.
+
+---
+
+## 1.2.0 — Installable app, Chrome extension, automated builds
+
+*10 Dec 2026 · commit `9d70e0f`*
+
+### Added
+- **Installable web app (PWA).** This adds a web manifest, app icons (including maskable and Apple touch icons) and a service worker, so the calculator opens offline once visited. An **install** button appears in the footer whenever the browser offers installation.
+  - *Why:* you asked for an "app". A PWA installs on Windows, macOS, Android and iOS from a single codebase, with no app-store account.
+- **Chrome extension (Manifest V3).** Click the toolbar icon or press **Alt+Shift+K** to open a popup. The popup uses a `compact` layout that fits 440 × 600 with no scrolling, in both STD and SCI. **expand** opens the full-size calculator in a tab. The extension asks for no permissions.
+- **App icon.** Aluminium body, black OLED and an orange `=` key, drawn as SVG and rendered at 16–512 px.
+- **GitHub Actions workflow** that tests, builds and deploys to GitHub Pages on every push. It failed because Pages was off; fixed in 1.2.1.
+- `npm run build:extension` builds the extension into `dist-extension/`.
+
+### Changed
+- Built files use relative paths (`base: './'`), so the site works at any address or sub-folder.
+
+### Checked
+- Offline: the page reloads and calculates (7 × 6 = 42) with the network off.
+- Extension: loaded in Chromium, popup calculates (12 × 12 = 144), **expand** opens a tab, no console errors.
+
+---
+
+## 1.1.0 — A true 3D object
+
+*10 Dec 2026 · commit `010fa6a`*
+
+### Added
+- **Solid body.** 16 stacked layers form the chassis's side walls, and a contact shadow sits on the floor beneath it. The history drawer slides out from behind the body.
+- **Keycaps with real depth.** Each cap stands off the deck on four "skirt" layers and sinks into it when pressed.
+- **Drag to orbit.** Drag the background to turn the device around. Double-click or press **orbit** to snap it back. The angle is limited so the face, and its buttons, always stay clickable.
+- **Exploded view.** **explode** separates the device into labelled layers: 01 chassis, 02 key matrix, 03 OLED module, 04 control deck.
+- The surface sheen moves as the device rotates.
+
+### Fixed
+- Turning the device too far (past about 90°) put the buttons on the far side, where they couldn't be clicked. The orbit is now clamped.
+- In the exploded view the OLED covered the control deck. The layer depths were reordered.
+- On phones, keys stay at least 58 px, which is thumb-sized. The page may scroll slightly instead.
+
+---
+
+## 1.0.0 — Kinetic & Procedural Calculator
+
+*10 Dec 2026 · commit `00dfaba`*
+
+### Added
+- The whole calculator as one React file, `src/KineticCalculator.jsx`.
+- **Three live-morphing themes:** TE-01 (aluminium, OLED, safety orange), Obsidian Glass (smoked glass, cursor-tracked rim light) and Cyber-Brutalist (acid lime, zero radius, hard shadows). Each has its own materials, springs and sounds.
+- **Procedural sound** with the Web Audio API and no audio files: clicks, thocks, chords, arpeggios and error buzzes, plus a mute switch.
+- **Mechanical keys:** a cap and a housing, press travel, a compressing shadow and a ripple. Physical keyboard presses animate the matching on-screen key.
+- **Dual-line OLED:** a syntax-highlighted expression with ghost brackets, a live result preview, digits that roll in, and auto-shrink for long numbers.
+- **"=" shockwave** (recoil, screen sweep, chord) and **error shake** (flash, glitch, buzz).
+- **Paper-tape history:** tap a result to fly it back into the expression, or tap an expression to restore it.
+- **Scientific mode:** the wing unfolds with trig, logs, roots, powers, factorial, π, e, DEG/RAD and HEX/OCT/BIN readouts.
+- **Safe maths engine** with no `eval`, and float clean-up (`0.1 + 0.2` shows `0.3`).
+- Vite + Tailwind project, 30 engine tests, and a single-file build.

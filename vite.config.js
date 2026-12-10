@@ -7,7 +7,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
-// Writes the Chrome extension manifest (version taken from package.json) and drops the offline service worker (extension pages are already local).
+// Writes the Chrome extension manifest (version taken from package.json) and drops web-hosting-only files (offline worker, host cache rules).
 function chromeExtension() {
   return {
     name: 'parikalak-chrome-extension',
@@ -17,7 +17,7 @@ function chromeExtension() {
       const manifest = JSON.parse(readFileSync('extension/manifest.json', 'utf8'));
       manifest.version = pkg.version;
       writeFileSync(resolve(out, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-      for (const f of ['sw.js']) {
+      for (const f of ['sw.js', '_headers']) {
         rmSync(resolve(out, f), { force: true });
       }
     },

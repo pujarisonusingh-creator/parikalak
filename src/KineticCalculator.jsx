@@ -308,7 +308,15 @@ export function exprToText(tokens) {
     .join('');
 }
 
-const ERROR_LABEL = { DIV0: 'DIV BY ZERO', SYNTAX: 'SYNTAX ERROR', DOMAIN: 'DOMAIN ERROR', OVERFLOW: 'OVERFLOW', EMPTY: 'EMPTY' };
+// Errors read as a short, friendly line, with the technical name shown underneath in brackets.
+export const ERROR_TEXT = {
+  SYNTAX: { line: 'That doesn\u2019t add up', note: 'syntax error' },
+  DIV0: { line: 'Can\u2019t divide by nothing', note: 'division by zero' },
+  DOMAIN: { line: 'Off the edge of the map', note: 'domain error' },
+  OVERFLOW: { line: 'Too vast to count', note: 'overflow' },
+  EMPTY: { line: 'Nothing to solve yet', note: 'empty' },
+};
+const errorText = (code) => ERROR_TEXT[code] ?? { line: 'Something went sideways', note: 'error' };
 
 /* ================================================================== */
 /* 2. INPUT REDUCER                                                    */
@@ -1625,7 +1633,7 @@ function Display({
   let big;
   let mode = 'solid';
   if (error) {
-    big = ERROR_LABEL[error] ?? 'Error';
+    big = errorText(error).line;
     mode = 'error';
   } else if (justEvaluated) big = formatRaw(tokens[0].v);
   else if (!tokens.length) big = '0';
@@ -1644,7 +1652,12 @@ function Display({
 
   const boxRef = useRef(null);
   const measureRef = useRef(null);
-  const fs = useFitFontSize(boxRef, measureRef, prefix + big, baseFs, 18);
+  // Error lines are words, not digits: set them smaller, in the theme's text face.
+  const isError = mode === 'error';
+  const fitBase = isError ? Math.round(baseFs * 0.5) : baseFs;
+  const valueFont = isError ? theme.ui : theme.digits;
+  const valueWeight = isError ? (theme.id === 'obsidian' ? 300 : theme.id === 'cyber' ? 700 : 500) : theme.digitWeight;
+  const fs = useFitFontSize(boxRef, measureRef, prefix + big, fitBase, isError ? 14 : 18);
   const bigColor = mode === 'error' ? d.error : d.text;
   const opacity = mode === 'preview' ? 0.42 : mode === 'stale' ? 0.24 : 1;
 
@@ -1812,7 +1825,7 @@ function Display({
             ref={measureRef}
             aria-hidden
             className="invisible absolute left-0 top-0 whitespace-pre"
-            style={{ fontFamily: theme.digits, fontWeight: theme.digitWeight, fontSize: baseFs, letterSpacing: '-0.02em' }}
+            style={{ fontFamily: valueFont, fontWeight: valueWeight, fontSize: fitBase, letterSpacing: isError ? '-0.01em' : '-0.02em' }}
           >
             {prefix + big}
           </span>
@@ -1828,9 +1841,9 @@ function Display({
               }}
               transition={{ fontSize: theme.springs.digits, opacity: { duration: 0.25 }, color: { duration: 0.2 }, x: { duration: 0.35 }, skewX: { duration: 0.35 } }}
               style={{
-                fontFamily: theme.digits,
-                fontWeight: theme.digitWeight,
-                letterSpacing: '-0.02em',
+                fontFamily: valueFont,
+                fontWeight: valueWeight,
+                letterSpacing: isError ? '-0.01em' : '-0.02em',
                 lineHeight: 1.05,
                 paddingBottom: '0.06em',
                 textShadow: glitch
@@ -1845,7 +1858,32 @@ function Display({
                   =
                 </span>
               )}
-              <RollingText text={big} spring={theme.springs.digits} />
+              {isError ? (
+                <motion.span
+                  key={error}
+                  className="flex flex-col items-end"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, ease: 'easeOut' }}
+                >
+                  <span className="whitespace-nowrap">{big}</span>
+                  <span
+                    className="whitespace-nowrap"
+                    style={{
+                      fontFamily: theme.mono,
+                      fontWeight: 400,
+                      fontSize: Math.max(statusFs + 1.5, 11),
+                      letterSpacing: '0.08em',
+                      marginTop: '0.55em',
+                      opacity: 0.72,
+                    }}
+                  >
+                    ({errorText(error).note})
+                  </span>
+                </motion.span>
+              ) : (
+                <RollingText text={big} spring={theme.springs.digits} />
+              )}
             </motion.span>
           </motion.span>
         </button>
@@ -2437,7 +2475,8 @@ export default function KineticCalculator({ compact = false, onExpand } = {}) {
         setHistory((h) => [entry, ...h].slice(0, 40));
         setAnnounce(`${exprToText(res.expr)} equals ${formatRaw(entry.result)}`);
       } else if (res.fx === 'error') {
-        setAnnounce(ERROR_LABEL[res.state.error] ?? 'Error');
+        const { line, note } = errorText(res.state.error);
+        setAnnounce(`${line} (${note})`);
       }
       fireEffects(res.fx);
       return res;

@@ -1,6 +1,6 @@
 # Checks every push: runs the tests, builds the web app, and builds the Chrome extension.
 # The extension zip is attached to each run (Actions tab → the run → Artifacts) for download.
-# The website itself is hosted on Render, which rebuilds on every push (see render.yaml).
+# The website itself is hosted on Cloudflare Pages, which rebuilds on every push (see README).
 name: Build
 
 on:

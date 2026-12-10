@@ -1,0 +1,8 @@
+# Cache rules for Cloudflare Pages (also understood by Netlify).
+# The page and the offline worker are always re-checked, so a new deploy shows up on the next visit.
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache

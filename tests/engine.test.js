@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INITIAL_CALC, evaluateTokens, formatRaw, formatValue, reduceInput } from '../src/KineticCalculator.jsx';
+import { ERROR_TEXT, INITIAL_CALC, evaluateTokens, formatRaw, formatValue, reduceInput } from '../src/KineticCalculator.jsx';
 
 /** Drive the reducer with a keystroke string, e.g. "0.1+0.2=". */
 const KEYMAP = {
@@ -124,5 +124,15 @@ describe('formatting', () => {
   it('uses ×10ⁿ for extremes', () => {
     expect(formatValue(1e21)).toBe('1×10²¹');
     expect(formatValue(1.5e-9)).toBe('1.5×10⁻⁹');
+  });
+});
+
+describe('error messages', () => {
+  it('every error code has a friendly line and a bracketed technical note', () => {
+    for (const code of ['SYNTAX', 'DIV0', 'DOMAIN', 'OVERFLOW', 'EMPTY']) {
+      expect(ERROR_TEXT[code].line.length).toBeGreaterThan(0);
+      expect(ERROR_TEXT[code].note.length).toBeGreaterThan(0);
+    }
+    expect(ERROR_TEXT.SYNTAX.note).toBe('syntax error');
   });
 });
