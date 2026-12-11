@@ -23,14 +23,24 @@ The dated list of changes is in [CHANGELOG.md](../CHANGELOG.md).
 - **Considered:** WebGL / three.js. It was rejected because it would need a 3D model, would make keys and text much harder to keep crisp and accessible, and adds a large dependency.
 - **Limits:** drag rotation is clamped (about −52° to 68° sideways, ±40° up and down), so the face never turns away and its buttons stay clickable.
 
-### Friendly error messages (1.3.0)
-- **Chosen:** a short, calm sentence in the theme's text face, with the technical term underneath in brackets.
-- **Why:** an all-caps code like `SYNTAX ERROR` feels harsh on a device styled as a design object. The bracketed note keeps the precise meaning for anyone who wants it.
-- **Wording:** each line hints at the cause without blame. "That doesn't add up" (a pun for a calculator), "Can't divide by nothing", "Off the edge of the map" (outside a function's domain), "Too vast to count".
+### Error messages: from friendly (1.3.0) to roasts (1.4.0)
+- **1.3.0:** an all-caps code like `SYNTAX ERROR` was replaced with one calm line, with the technical term underneath in brackets.
+- **1.4.0:** the calm line became a random roast, for example *Did you type that with your elbow?*, because you wanted something funny. The bracketed technical term stays, so the message is still useful.
+- **Why random:** one fixed joke gets stale after the second time. Several per error, never repeated back to back, keeps it surprising.
+- **Tone:** playful, aimed at the mistake rather than the person, and nothing crude, so it's safe to demo or share.
+- **Length:** at most 34 characters, so a line still reads comfortably on a phone. A test enforces this.
 
 ### Sound made in code, not audio files
 - **Why:** the brief asked for zero audio files. Synthesis also lets each theme have its own character and react instantly, with nothing to download.
 - **Detail:** nothing plays until the first click or key press, because browsers block audio before that, and nothing is created while muted.
+
+### ASMR sound packs (1.4.0)
+- **Chosen:** six synthesised packs (Creamy, Thocky, Marbly, Clicky, Typewriter, Bubble) next to the theme's own sound, picked from a footer menu.
+- **Why synthesis, not recordings from the internet:** recorded packs (for example from keyboard-sound apps) are usually licensed for personal use only, would add several MB, and need downloading. Synthesis is free of licences, instant and offline.
+- **How it stays realistic:** each press is built from a short noise "tick", one or two resonant tones for the switch body, and a quick fade. Each key has a fixed pitch offset (so "7" always sounds slightly different from "8"), plus a little randomness on every press. A tiny room echo adds closeness.
+- **What changes:** only key press and release. The "=" chord, error buzz, switches and visuals stay with the theme, as asked.
+- **Balanced:** each pack was rendered offline and measured, so none is much louder than the theme sounds.
+- **If you want real recordings later:** they can be added as audio files. Check each file's licence first.
 
 ---
 

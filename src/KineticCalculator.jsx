@@ -26,6 +26,7 @@ import {
   useTransform,
 } from 'framer-motion';
 import {
+  AudioLines,
   Delete,
   Divide,
   Download,
@@ -308,15 +309,61 @@ export function exprToText(tokens) {
     .join('');
 }
 
-// Errors read as a short, friendly line, with the technical name shown underneath in brackets.
-export const ERROR_TEXT = {
-  SYNTAX: { line: 'That doesn\u2019t add up', note: 'syntax error' },
-  DIV0: { line: 'Can\u2019t divide by nothing', note: 'division by zero' },
-  DOMAIN: { line: 'Off the edge of the map', note: 'domain error' },
-  OVERFLOW: { line: 'Too vast to count', note: 'overflow' },
-  EMPTY: { line: 'Nothing to solve yet', note: 'empty' },
+// Errors roast you (gently): a random one-liner, with the technical name underneath in brackets.
+export const ERROR_ROASTS = {
+  SYNTAX: {
+    note: 'syntax error',
+    lines: [
+      'Did you type that with your elbow?',
+      'Bold of you to call that math',
+      'Keyboard smash detected',
+      'My circuits just filed a complaint',
+      'That’s not math, that’s chaos',
+      'Even autocorrect gave up on you',
+    ],
+  },
+  DIV0: {
+    note: 'division by zero',
+    lines: [
+      'Zero said no. Respect it.',
+      'Nice try, black hole maker',
+      'You just tried to break physics',
+      'Infinity called. It’s embarrassed.',
+      'Dividing by zero? Bold. Wrong.',
+    ],
+  },
+  DOMAIN: {
+    note: 'domain error',
+    lines: [
+      'Math said: not in my house',
+      'Wrong neighbourhood, buddy',
+      'That number isn’t on the list',
+      'Even your teacher would wince',
+      'Nope. Not even in theory.',
+    ],
+  },
+  OVERFLOW: {
+    note: 'overflow',
+    lines: [
+      'Easy there, billionaire',
+      'That number needs its own planet',
+      'I’m a calculator, not a galaxy',
+      'Too big. Go touch grass.',
+    ],
+  },
+  EMPTY: { note: 'empty', lines: ['You pressed = on nothing. Iconic.'] },
 };
-const errorText = (code) => ERROR_TEXT[code] ?? { line: 'Something went sideways', note: 'error' };
+const FALLBACK_ROAST = { note: 'error', lines: ['Something went sideways'] };
+const errorText = (code) => {
+  const r = ERROR_ROASTS[code] ?? FALLBACK_ROAST;
+  return { line: r.lines[0], note: r.note };
+};
+/** A random roast for this error, never the same line twice in a row. */
+export function pickRoast(code, previous) {
+  const r = ERROR_ROASTS[code] ?? FALLBACK_ROAST;
+  const pool = r.lines.length > 1 ? r.lines.filter((l) => l !== previous) : r.lines;
+  return { line: pool[Math.floor(Math.random() * pool.length)], note: r.note };
+}
 
 /* ================================================================== */
 /* 2. INPUT REDUCER                                                    */
@@ -495,15 +542,33 @@ export function reduceInput(s, input, angle = 'DEG') {
 
 const PENTATONIC = [440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760];
 
-function createSoundEngine() {
-  let ctx = null;
+/**
+ * Key sound packs. "theme" keeps each theme's own key sounds; the others replace only the
+ * key press and release sounds (the "=" chord, error buzz and switch sounds stay with the theme).
+ * All are synthesised here, with no audio files, modelled on popular ASMR keyboard sounds.
+ */
+export const SOUND_PACKS = [
+  { id: 'theme', name: 'Theme', note: 'each theme\u2019s own sound' },
+  { id: 'creamy', name: 'Creamy', note: 'smooth, muted, lubed' },
+  { id: 'thocky', name: 'Thocky', note: 'deep, woody thock' },
+  { id: 'marbly', name: 'Marbly', note: 'poppy, glassy clack' },
+  { id: 'clicky', name: 'Clicky', note: 'crisp click and spring' },
+  { id: 'typewriter', name: 'Typewriter', note: 'vintage, bell on =' },
+  { id: 'bubble', name: 'Bubble', note: 'soft water pops' },
+];
+
+/** `context` lets tests and demos render into an OfflineAudioContext instead of the speakers. */
+export function createSoundEngine({ context } = {}) {
+  let ctx = context ?? null;
   let out = null;
+  let packBus = null;
   let noiseBuf = null;
   let muted = false;
+  let pack = 'theme';
 
   const init = () => {
-    if (typeof window === 'undefined') return null;
     if (!ctx) {
+      if (typeof window === 'undefined') return null;
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       try {
@@ -511,6 +576,8 @@ function createSoundEngine() {
       } catch {
         return null;
       }
+    }
+    if (!out) {
       const comp = ctx.createDynamicsCompressor();
       comp.threshold.value = -16;
       comp.knee.value = 10;
@@ -524,8 +591,33 @@ function createSoundEngine() {
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const d = noiseBuf.getChannelData(0);
       for (let n = 0; n < d.length; n += 1) d[n] = Math.random() * 2 - 1;
+
+      // Sound packs play through a tiny "desk and room" reverb, which is most of what makes
+      // recorded keyboard ASMR feel close and physical.
+      packBus = ctx.createGain();
+      const len = Math.floor(ctx.sampleRate * 0.3);
+      const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch += 1) {
+        const data = ir.getChannelData(ch);
+        for (let n = 0; n < len; n += 1) {
+          const x = n / ctx.sampleRate;
+          data[n] = (Math.random() * 2 - 1) * Math.exp(-x * 18) * Math.min(1, x / 0.003);
+        }
+      }
+      const room = ctx.createConvolver();
+      room.buffer = ir;
+      const roomTone = ctx.createBiquadFilter();
+      roomTone.type = 'lowpass';
+      roomTone.frequency.value = 3200;
+      const wet = ctx.createGain();
+      wet.gain.value = 0.16;
+      packBus.connect(out);
+      packBus.connect(room);
+      room.connect(roomTone);
+      roomTone.connect(wet);
+      wet.connect(out);
     }
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (!context && ctx.state === 'suspended') ctx.resume().catch(() => {});
     return ctx;
   };
 
@@ -535,7 +627,7 @@ function createSoundEngine() {
     g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec);
   };
 
-  const tone = ({ type = 'sine', f, f2, t, a = 0.002, d = 0.1, g = 0.2, detune = 0, filter }) => {
+  const tone = ({ type = 'sine', f, f2, t, a = 0.002, d = 0.1, g = 0.2, detune = 0, filter, dest = out }) => {
     const o = ctx.createOscillator();
     o.type = type;
     o.frequency.setValueAtTime(f, t);
@@ -554,12 +646,12 @@ function createSoundEngine() {
       node = fl;
     }
     node.connect(gain);
-    gain.connect(out);
+    gain.connect(dest);
     o.start(t);
     o.stop(t + a + d + 0.05);
   };
 
-  const burst = ({ t, d = 0.03, a = 0.001, type = 'bandpass', f = 3000, f2, q = 1, g = 0.3 }) => {
+  const burst = ({ t, d = 0.03, a = 0.001, type = 'bandpass', f = 3000, f2, q = 1, g = 0.3, dest = out }) => {
     const src = ctx.createBufferSource();
     src.buffer = noiseBuf;
     const fl = ctx.createBiquadFilter();
@@ -571,7 +663,7 @@ function createSoundEngine() {
     envelope(gain, t, a, g, d);
     src.connect(fl);
     fl.connect(gain);
-    gain.connect(out);
+    gain.connect(dest);
     src.start(t, Math.random() * 0.6);
     src.stop(t + a + d + 0.05);
   };
@@ -680,6 +772,124 @@ function createSoundEngine() {
     },
   };
 
+  // Each key gets its own slightly different voice, like keys across a real board.
+  const keyVoice = (key) => {
+    if (!key) return 1;
+    let h = 0;
+    for (const c of String(key)) h = (h * 31 + c.charCodeAt(0)) % 997;
+    return 0.94 + (h / 997) * 0.12;
+  };
+  // A pack sound: tone/burst routed through the pack bus, with per-key voice and a little randomness.
+  const voice = (key) => ({ t: ctx.currentTime, k: keyVoice(key) * jitter(0.05), b: key === 'eq' ? 0.86 : 1 });
+  const pt = (o) => tone({ ...o, dest: packBus });
+  const pb = (o) => burst({ ...o, dest: packBus });
+
+  const PACKS = {
+    /* lubed linear switches: rounded, muted, no click */
+    creamy: {
+      press(key) {
+        const { t, k, b } = voice(key);
+        pt({ f: 190 * k * b, f2: 150 * k * b, t, a: 0.001, d: 0.06, g: 0.34 });
+        pt({ f: 470 * k * b, f2: 420 * k * b, t, a: 0.001, d: 0.035, g: 0.12 });
+        pb({ t, d: 0.028, type: 'lowpass', f: 1100 * k, q: 0.9, g: 0.32 });
+        pb({ t, d: 0.006, type: 'bandpass', f: 2100 * k, q: 1.2, g: 0.07 });
+      },
+      release(key) {
+        const { t, k } = voice(key);
+        pt({ f: 260 * k, f2: 220 * k, t, a: 0.001, d: 0.03, g: 0.1 });
+        pb({ t, d: 0.014, type: 'lowpass', f: 1500 * k, q: 0.8, g: 0.12 });
+      },
+    },
+    /* deep, woody "thock" of a heavy gasket-mounted board */
+    thocky: {
+      press(key) {
+        const { t, k, b } = voice(key);
+        pt({ f: 150 * k * b, f2: 92 * k * b, t, a: 0.001, d: 0.09, g: 0.42 });
+        pt({ type: 'triangle', f: 340 * k * b, f2: 300 * k * b, t, a: 0.001, d: 0.05, g: 0.12 });
+        pt({ f: 980 * k, f2: 900 * k, t, a: 0.0008, d: 0.018, g: 0.05 });
+        pb({ t, d: 0.04, type: 'bandpass', f: 420 * k * b, q: 2.2, g: 0.5 });
+        pb({ t, d: 0.01, type: 'bandpass', f: 1800 * k, q: 1, g: 0.06 });
+      },
+      release(key) {
+        const { t, k } = voice(key);
+        pt({ f: 240 * k, f2: 200 * k, t, a: 0.001, d: 0.035, g: 0.11 });
+        pb({ t, d: 0.015, type: 'bandpass', f: 700 * k, q: 2, g: 0.12 });
+      },
+    },
+    /* high, poppy clack, like marbles tapping on stone */
+    marbly: {
+      press(key) {
+        const { t, k, b } = voice(key);
+        pt({ f: 1250 * k * b, f2: 1215 * k * b, t, a: 0.0006, d: 0.05, g: 0.16 });
+        pt({ f: 2650 * k * b, t, a: 0.0006, d: 0.03, g: 0.06 });
+        pt({ f: 3900 * k, t, a: 0.0005, d: 0.015, g: 0.02 });
+        pt({ f: 330 * k * b, f2: 260 * k * b, t, a: 0.001, d: 0.03, g: 0.12 });
+        pb({ t, d: 0.003, type: 'highpass', f: 5000, q: 0.7, g: 0.12 });
+        pb({ t, d: 0.012, type: 'bandpass', f: 900 * k, q: 2, g: 0.12 });
+      },
+      release(key) {
+        const { t, k } = voice(key);
+        pt({ f: 1500 * k, t, a: 0.0006, d: 0.03, g: 0.07 });
+        pb({ t, d: 0.002, type: 'highpass', f: 5000, q: 0.7, g: 0.05 });
+      },
+    },
+    /* click-jacket switches: a sharp click, then the bottom-out, then a faint spring */
+    clicky: {
+      press(key) {
+        const { t, k, b } = voice(key);
+        pb({ t, d: 0.005, type: 'bandpass', f: 4400 * k, q: 2.5, g: 0.743 });
+        pt({ type: 'triangle', f: 3100 * k, t, a: 0.0005, d: 0.008, g: 0.081 });
+        const bt = t + 0.014;
+        pt({ f: 360 * k * b, f2: 300 * k * b, t: bt, a: 0.001, d: 0.04, g: 0.216 });
+        pb({ t: bt, d: 0.014, type: 'bandpass', f: 2600 * k, q: 1.4, g: 0.405 });
+        pt({ f: 5600 * k, t: bt, a: 0.001, d: 0.14, g: 0.016 });
+      },
+      release(key) {
+        const { t, k } = voice(key);
+        pb({ t, d: 0.004, type: 'bandpass', f: 5000 * k, q: 2.5, g: 0.432 });
+        pt({ type: 'triangle', f: 3600 * k, t, a: 0.0005, d: 0.006, g: 0.041 });
+        pb({ t, d: 0.01, type: 'bandpass', f: 2200 * k, q: 1.4, g: 0.162 });
+      },
+    },
+    /* vintage typewriter: type-bar strike and platen thud; "=" rings the bell, AC returns the carriage */
+    typewriter: {
+      press(key) {
+        const { t, k } = voice(key);
+        pb({ t, d: 0.018, type: 'bandpass', f: 2300 * k, q: 1.1, g: 0.55 });
+        pt({ f: 880 * k, f2: 860 * k, t, a: 0.0006, d: 0.07, g: 0.07 });
+        pt({ f: 2770 * k, t, a: 0.0005, d: 0.09, g: 0.02 });
+        pt({ f: 125 * k, f2: 70 * k, t, a: 0.001, d: 0.08, g: 0.3 });
+        pb({ t: t + 0.004, d: 0.035, type: 'lowpass', f: 1300, q: 0.8, g: 0.25 });
+        if (key === 'eq') {
+          pt({ f: 2093, t: t + 0.08, a: 0.001, d: 1.4, g: 0.1 });
+          pt({ f: 5023, t: t + 0.08, a: 0.001, d: 0.5, g: 0.025 });
+          for (let n = 0; n < 8; n += 1) pb({ t: t + 0.2 + n * 0.03, d: 0.006, type: 'bandpass', f: 3200 + n * 90, q: 5, g: 0.1 });
+        }
+        if (key === 'clear') {
+          for (let n = 0; n < 12; n += 1) pb({ t: t + 0.05 + n * 0.018, d: 0.006, type: 'bandpass', f: 2800 + n * 60, q: 5, g: 0.11 });
+        }
+      },
+      release(key) {
+        const { t, k } = voice(key);
+        pb({ t, d: 0.005, type: 'bandpass', f: 3600 * k, q: 4, g: 0.14 });
+        pt({ f: 1900 * k, t, a: 0.0005, d: 0.01, g: 0.01 });
+      },
+    },
+    /* bubbles rising in water: the pitch glides upward as each one pops */
+    bubble: {
+      press(key) {
+        const { t, k, b } = voice(key);
+        pt({ f: 320 * k * b, f2: 980 * k * b, t, a: 0.002, d: 0.045, g: 0.3 });
+        pt({ f: 640 * k * b, f2: 1900 * k * b, t, a: 0.002, d: 0.03, g: 0.05 });
+        pb({ t, d: 0.003, type: 'highpass', f: 3500, q: 0.7, g: 0.05 });
+      },
+      release(key) {
+        const { t, k } = voice(key);
+        pt({ f: 520 * k, f2: 1500 * k, t, a: 0.002, d: 0.028, g: 0.12 });
+      },
+    },
+  };
+
   const SHARED = {
     switch(profile) {
       const t = ctx.currentTime;
@@ -714,15 +924,20 @@ function createSoundEngine() {
     setMuted(m) {
       muted = m;
     },
+    setPack(id) {
+      pack = PACKS[id] ? id : 'theme';
+    },
     /** Unlock the AudioContext from inside a user gesture. */
     unlock() {
       init();
     },
-    play(name, profile = 'te', arg) {
+    /** `key` is the key id ("eq", "d7"…), used by sound packs to give each key its own voice. */
+    play(name, profile = 'te', arg, key) {
       if (muted) return;
       if (!init()) return;
       try {
         if (SHARED[name]) SHARED[name](profile, arg);
+        else if ((name === 'press' || name === 'release') && pack !== 'theme') PACKS[pack][name](key);
         else PROFILES[profile]?.[name]?.(arg);
       } catch {
         /* a dropped sound is never worth breaking the UI */
@@ -1124,6 +1339,7 @@ function loadPersisted() {
       theme: THEMES[p.theme] ? p.theme : undefined,
       sci: typeof p.sci === 'boolean' ? p.sci : undefined,
       muted: typeof p.muted === 'boolean' ? p.muted : undefined,
+      pack: SOUND_PACKS.some((sp) => sp.id === p.pack) ? p.pack : undefined,
       angle: p.angle === 'RAD' || p.angle === 'DEG' ? p.angle : undefined,
       history,
     };
@@ -1152,14 +1368,14 @@ function useViewport() {
 }
 
 /** Fit text into its container by measuring a hidden twin at the base size. */
-function useFitFontSize(containerRef, measureRef, text, base, min) {
+function useFitFontSize(containerRef, measureRef, text, base, min, margin = 6) {
   const [size, setSize] = useState(base);
   useLayoutEffect(() => {
     const c = containerRef.current;
     const m = measureRef.current;
     if (!c || !m) return undefined;
     const calc = () => {
-      const avail = c.clientWidth - 6;
+      const avail = c.clientWidth - margin;
       const w = m.scrollWidth || 1;
       setSize(clamp((base * avail) / w, min, base));
     };
@@ -1168,7 +1384,7 @@ function useFitFontSize(containerRef, measureRef, text, base, min) {
     ro.observe(c);
     document.fonts?.ready?.then(calc).catch(() => {});
     return () => ro.disconnect();
-  }, [containerRef, measureRef, text, base, min]);
+  }, [containerRef, measureRef, text, base, min, margin]);
   return size;
 }
 
@@ -1614,6 +1830,7 @@ function Display({
   land,
   ex,
   showLabels,
+  errorMsg,
 }) {
   const d = theme.display;
   const moduleZ = useTransform(ex, (v) => 8 + v * 110);
@@ -1633,7 +1850,7 @@ function Display({
   let big;
   let mode = 'solid';
   if (error) {
-    big = errorText(error).line;
+    big = errorMsg?.line ?? errorText(error).line;
     mode = 'error';
   } else if (justEvaluated) big = formatRaw(tokens[0].v);
   else if (!tokens.length) big = '0';
@@ -1657,7 +1874,7 @@ function Display({
   const fitBase = isError ? Math.round(baseFs * 0.5) : baseFs;
   const valueFont = isError ? theme.ui : theme.digits;
   const valueWeight = isError ? (theme.id === 'obsidian' ? 300 : theme.id === 'cyber' ? 700 : 500) : theme.digitWeight;
-  const fs = useFitFontSize(boxRef, measureRef, prefix + big, fitBase, isError ? 14 : 18);
+  const fs = useFitFontSize(boxRef, measureRef, prefix + big, fitBase, isError ? 13 : 18, isError ? 18 : 6);
   const bigColor = mode === 'error' ? d.error : d.text;
   const opacity = mode === 'preview' ? 0.42 : mode === 'stale' ? 0.24 : 1;
 
@@ -1860,7 +2077,7 @@ function Display({
               )}
               {isError ? (
                 <motion.span
-                  key={error}
+                  key={big}
                   className="flex flex-col items-end"
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -1878,7 +2095,7 @@ function Display({
                       opacity: 0.72,
                     }}
                   >
-                    ({errorText(error).note})
+                    ({errorMsg?.note ?? errorText(error).note})
                   </span>
                 </motion.span>
               ) : (
@@ -2184,6 +2401,130 @@ function Backdrop({ themeId, reduce, spotlight }) {
 /* 8. MAIN COMPONENT                                                   */
 /* ================================================================== */
 
+/** Footer chip that opens a small OLED-style menu for choosing the key sound pack. */
+function SoundPicker({ theme: t, pack, open, setOpen, onPick }) {
+  const btnRef = useRef(null);
+  const menuRef = useRef(null);
+  const [pos, setPos] = useState(null);
+  const current = SOUND_PACKS.find((sp) => sp.id === pack) ?? SOUND_PACKS[0];
+  const d = t.display;
+  const cyber = t.id === 'cyber';
+
+  useLayoutEffect(() => {
+    if (!open || !btnRef.current) return;
+    const r = btnRef.current.getBoundingClientRect();
+    const width = 240;
+    setPos({ left: clamp(r.left, 8, window.innerWidth - width - 8), bottom: Math.max(8, window.innerHeight - r.top + 8), width });
+  }, [open]);
+
+  // Close on a click elsewhere or a resize; move keyboard focus into the menu while it's open.
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => {
+      if (btnRef.current?.contains(e.target) || menuRef.current?.contains(e.target)) return;
+      setOpen(false);
+    };
+    const resize = () => setOpen(false);
+    window.addEventListener('pointerdown', away, true);
+    window.addEventListener('resize', resize);
+    return () => {
+      window.removeEventListener('pointerdown', away, true);
+      window.removeEventListener('resize', resize);
+    };
+  }, [open, setOpen]);
+  useEffect(() => {
+    if (open && pos) menuRef.current?.querySelector('[aria-checked="true"]')?.focus({ preventScroll: true });
+  }, [open, pos]);
+
+  const onMenuKey = (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const items = [...menuRef.current.querySelectorAll('[role="radio"]')];
+    const at = items.indexOf(document.activeElement);
+    items[(at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+  };
+
+  return (
+    <>
+      <motion.button
+        ref={btnRef}
+        type="button"
+        aria-label={`Key sound: ${current.name}. Change sound`}
+        aria-haspopup="true"
+        aria-expanded={open}
+        onMouseDown={noFocus}
+        onClick={() => setOpen((o) => !o)}
+        whileTap={{ scale: 0.92 }}
+        className="flex h-[24px] cursor-pointer items-center gap-[5px] px-[7px] outline-none focus-visible:underline"
+        style={{
+          borderRadius: cyber ? 0 : 99,
+          border: `1px solid ${open ? t.accent : t.inkDim}`,
+          background: open ? t.accent : 'transparent',
+          color: open ? (t.id === 'te' ? '#FFFFFF' : '#000000') : t.inkDim,
+          transition: 'background 0.3s, color 0.3s, border-color 0.3s',
+        }}
+      >
+        <AudioLines size={12} strokeWidth={2} /> {current.name.toLowerCase()}
+      </motion.button>
+      {open &&
+        pos &&
+        createPortal(
+          <motion.div
+            ref={menuRef}
+            role="radiogroup"
+            aria-label="Key sound"
+            onKeyDown={onMenuKey}
+            initial={{ opacity: 0, y: 8, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={t.springs.ui}
+            className="fixed z-[60] p-[6px]"
+            style={{
+              left: pos.left,
+              bottom: pos.bottom,
+              width: pos.width,
+              // Obsidian's screen glass is see-through; the menu needs to be solid to stay readable.
+              background: t.id === 'obsidian' ? 'rgba(9,16,20,0.96)' : d.bg,
+              backdropFilter: 'blur(16px)',
+              WebkitBackdropFilter: 'blur(16px)',
+              color: d.text,
+              borderRadius: cyber ? 0 : 14,
+              border: cyber ? `2px solid ${t.accent}` : '1px solid rgba(255,255,255,0.08)',
+              boxShadow: '0 18px 44px rgba(0,0,0,0.45)',
+              transformOrigin: 'bottom left',
+            }}
+          >
+            <div className="px-[10px] pb-[6px] pt-[4px] text-[9.5px]" style={{ fontFamily: t.mono, color: d.status, letterSpacing: '0.12em' }}>
+              KEY SOUND
+            </div>
+            {SOUND_PACKS.map((sp) => {
+              const on = sp.id === current.id;
+              return (
+                <button
+                  key={sp.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => onPick(sp.id)}
+                  className="flex w-full cursor-pointer items-baseline justify-between gap-[10px] px-[10px] py-[7px] text-left outline-none hover:bg-white/[0.06] focus-visible:bg-white/[0.1]"
+                  style={{ borderRadius: cyber ? 0 : 8 }}
+                >
+                  <span className="flex items-center gap-[7px]" style={{ fontFamily: t.ui, fontSize: 13, fontWeight: on ? 600 : 400, color: on ? d.op : d.text }}>
+                    <span aria-hidden className="inline-block h-[6px] w-[6px]" style={{ borderRadius: cyber ? 0 : 99, background: on ? d.op : 'transparent', border: `1px solid ${on ? d.op : d.dim}` }} />
+                    {sp.name}
+                  </span>
+                  <span className="truncate text-[10px]" style={{ fontFamily: t.mono, color: d.dim }}>
+                    {sp.note}
+                  </span>
+                </button>
+              );
+            })}
+          </motion.div>,
+          document.body,
+        )}
+    </>
+  );
+}
+
 /**
  * Props (all optional):
  *   compact  — size the device for a small fixed window such as a browser-extension popup.
@@ -2195,6 +2536,9 @@ export default function KineticCalculator({ compact = false, onExpand } = {}) {
   const [themeId, setThemeId] = useState(persisted.theme ?? 'te');
   const [sci, setSci] = useState(persisted.sci ?? false);
   const [muted, setMuted] = useState(persisted.muted ?? false);
+  const [pack, setPack] = useState(persisted.pack ?? 'theme');
+  const [soundMenu, setSoundMenu] = useState(false);
+  const [errorMsg, setErrorMsg] = useState(null);
   const [angle, setAngle] = useState(persisted.angle ?? 'DEG');
   const [second, setSecond] = useState(false);
   const [tapeOpen, setTapeOpen] = useState(false);
@@ -2219,6 +2563,9 @@ export default function KineticCalculator({ compact = false, onExpand } = {}) {
   const secondRef = useRef(second);
   const angleRef = useRef(angle);
   const lastPreviewRef = useRef(null);
+  const lastRoastRef = useRef(null);
+  const soundMenuRef = useRef(false);
+  soundMenuRef.current = soundMenu;
   const timers = useRef({});
   themeRef.current = theme;
   secondRef.current = second;
@@ -2229,6 +2576,7 @@ export default function KineticCalculator({ compact = false, onExpand } = {}) {
   const land = useAnimationControls();
 
   useEffect(() => audio.setMuted(muted), [audio, muted]);
+  useEffect(() => audio.setPack(pack), [audio, pack]);
 
   // Fonts (Google Fonts) — injected once so the file stays a single artifact.
   useEffect(() => {
@@ -2255,10 +2603,11 @@ export default function KineticCalculator({ compact = false, onExpand } = {}) {
       theme: themeId,
       sci,
       muted,
+      pack,
       angle,
       history: history.map((h) => ({ id: h.id, result: h.result, ts: h.ts, expr: h.expr })),
     });
-  }, [themeId, sci, muted, angle, history]);
+  }, [themeId, sci, muted, pack, angle, history]);
 
   useEffect(() => {
     const t = timers.current;
@@ -2475,8 +2824,10 @@ export default function KineticCalculator({ compact = false, onExpand } = {}) {
         setHistory((h) => [entry, ...h].slice(0, 40));
         setAnnounce(`${exprToText(res.expr)} equals ${formatRaw(entry.result)}`);
       } else if (res.fx === 'error') {
-        const { line, note } = errorText(res.state.error);
-        setAnnounce(`${line} (${note})`);
+        const roast = pickRoast(res.state.error, lastRoastRef.current);
+        lastRoastRef.current = roast.line;
+        setErrorMsg(roast);
+        setAnnounce(`${roast.line} (${roast.note})`);
       }
       fireEffects(res.fx);
       return res;
@@ -2495,7 +2846,7 @@ export default function KineticCalculator({ compact = false, onExpand } = {}) {
       const def = KEYS[id];
       if (!def) return;
       const t = themeRef.current;
-      audio.play('press', t.sound, def.note);
+      audio.play('press', t.sound, def.note, id);
       setActivity((n) => n + 1);
       if (viaKeyboard) flashKey(id, true);
       if (def.toggle === 'second') {
@@ -2515,7 +2866,7 @@ export default function KineticCalculator({ compact = false, onExpand } = {}) {
 
   const release = useCallback(
     (id) => {
-      audio.play('release', themeRef.current.sound, KEYS[id]?.note);
+      audio.play('release', themeRef.current.sound, KEYS[id]?.note, id);
     },
     [audio],
   );
@@ -2523,6 +2874,13 @@ export default function KineticCalculator({ compact = false, onExpand } = {}) {
   /* ---------- physical keyboard parity ---------- */
   useEffect(() => {
     const down = (e) => {
+      if (soundMenuRef.current) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setSoundMenu(false);
+        }
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const tag = e.target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return;
@@ -2537,6 +2895,7 @@ export default function KineticCalculator({ compact = false, onExpand } = {}) {
       press(id, false);
     };
     const up = (e) => {
+      if (soundMenuRef.current) return;
       const id = KEYBOARD_MAP[e.key];
       if (!id) return;
       clearTimeout(timers.current[`k-${id}`]);
@@ -2584,6 +2943,24 @@ export default function KineticCalculator({ compact = false, onExpand } = {}) {
     animate(orbitY, 0, { type: 'spring', stiffness: 90, damping: 16 });
     setExploded((v) => !v);
   };
+  // Choosing a sound pack switches sound on and plays a short typing preview of it.
+  const pickPack = (id) => {
+    setPack(id);
+    audio.setPack(id);
+    setSoundMenu(false);
+    if (muted) {
+      audio.setMuted(false);
+      setMuted(false);
+    }
+    const t = themeRef.current;
+    [['4', 0], ['2', 150], ['eq', 320]].forEach(([k, ms]) => {
+      later(`preview-${k}`, () => {
+        audio.play('press', t.sound, KEYS[k]?.note, k);
+        later(`preview-up-${k}`, () => audio.play('release', t.sound, KEYS[k]?.note, k), 80);
+      }, ms);
+    });
+  };
+
   const toggleMute = () => {
     const next = !muted;
     audio.setMuted(next);
@@ -2869,6 +3246,7 @@ export default function KineticCalculator({ compact = false, onExpand } = {}) {
                 <Display
                   theme={t}
                   calc={calc}
+                  errorMsg={errorMsg}
                   preview={preview}
                   lastPreview={lastPreviewRef.current}
                   sci={sci}
@@ -2992,6 +3370,7 @@ export default function KineticCalculator({ compact = false, onExpand } = {}) {
                         <Icon size={12} strokeWidth={2} /> {label}
                       </motion.button>
                     ))}
+                    <SoundPicker theme={t} pack={pack} open={soundMenu} setOpen={setSoundMenu} onPick={pickPack} />
                   </div>
                   <span className={`hidden truncate ${compact || installPrompt ? '' : 'min-[420px]:inline'}`}>{orbiting ? 'orbiting…' : 'drag to rotate · double-click resets'}</span>
                 </motion.div>

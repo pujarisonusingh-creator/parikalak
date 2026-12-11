@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ERROR_TEXT, INITIAL_CALC, evaluateTokens, formatRaw, formatValue, reduceInput } from '../src/KineticCalculator.jsx';
+import { ERROR_ROASTS, INITIAL_CALC, SOUND_PACKS, pickRoast, evaluateTokens, formatRaw, formatValue, reduceInput } from '../src/KineticCalculator.jsx';
 
 /** Drive the reducer with a keystroke string, e.g. "0.1+0.2=". */
 const KEYMAP = {
@@ -127,12 +127,31 @@ describe('formatting', () => {
   });
 });
 
-describe('error messages', () => {
-  it('every error code has a friendly line and a bracketed technical note', () => {
+describe('error roasts', () => {
+  it('every error code has roast lines short enough for the display, and a bracketed note', () => {
     for (const code of ['SYNTAX', 'DIV0', 'DOMAIN', 'OVERFLOW', 'EMPTY']) {
-      expect(ERROR_TEXT[code].line.length).toBeGreaterThan(0);
-      expect(ERROR_TEXT[code].note.length).toBeGreaterThan(0);
+      const r = ERROR_ROASTS[code];
+      expect(r.note.length).toBeGreaterThan(0);
+      expect(r.lines.length).toBeGreaterThan(0);
+      for (const line of r.lines) expect(line.length).toBeLessThanOrEqual(34);
     }
-    expect(ERROR_TEXT.SYNTAX.note).toBe('syntax error');
+    expect(ERROR_ROASTS.SYNTAX.note).toBe('syntax error');
+    for (const code of ['SYNTAX', 'DIV0', 'DOMAIN', 'OVERFLOW']) expect(ERROR_ROASTS[code].lines.length).toBeGreaterThanOrEqual(4);
+  });
+  it('never repeats the same roast twice in a row', () => {
+    let prev = null;
+    for (let n = 0; n < 50; n += 1) {
+      const r = pickRoast('SYNTAX', prev);
+      expect(r.line).not.toBe(prev);
+      expect(r.note).toBe('syntax error');
+      prev = r.line;
+    }
+  });
+});
+
+describe('sound packs', () => {
+  it('offers the theme sound first, then the ASMR packs', () => {
+    expect(SOUND_PACKS[0].id).toBe('theme');
+    expect(SOUND_PACKS.map((p) => p.id)).toEqual(['theme', 'creamy', 'thocky', 'marbly', 'clicky', 'typewriter', 'bubble']);
   });
 });

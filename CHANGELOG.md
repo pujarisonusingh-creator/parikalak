@@ -8,9 +8,49 @@ For the reasoning behind bigger design and engineering choices, see [docs/DECISI
 
 ---
 
+## 1.4.0 — ASMR key sounds and roast-style errors
+
+*11 Dec 2026*
+
+### Added
+- **Key sound packs.** A new **sound** button in the footer, next to *orbit* and *explode*, opens a small menu with seven options:
+
+  | Pack | What it sounds like |
+  | --- | --- |
+  | Theme (default) | Each theme's own sound, unchanged |
+  | Creamy | Smooth, muted, "lubed" keys |
+  | Thocky | A deep, woody thock |
+  | Marbly | Poppy, glassy clacks, like marbles on stone |
+  | Clicky | A crisp click, then a faint spring |
+  | Typewriter | A vintage type-bar strike; **=** rings the bell and **AC** returns the carriage |
+  | Bubble | Soft pops, like bubbles in water |
+
+  Choosing a pack plays a short preview and switches sound on if it was muted. Your choice is remembered next time.
+  - Only the key press and release sounds change. The **=** chord, the error buzz and every look and animation stay exactly as they were.
+  - Every key has its own slightly different pitch, and each press varies a little, the way a real keyboard does. A small "desk and room" echo makes the sound feel close.
+  - *Why:* requested: satisfying, ASMR-style keyboard sounds you can switch, with nothing else changing.
+  - *Why synthesised instead of downloaded recordings:* recorded sound packs from the internet usually come with licence restrictions, add megabytes to download, and wouldn't work offline. These are generated in code, so they are free to use, instant, and work everywhere the calculator does.
+
+### Changed
+- **Errors now roast you, gently.** Each error picks a random one-liner, never the same one twice in a row, with the technical name still underneath in brackets. For example:
+  - *Did you type that with your elbow?* (syntax error)
+  - *Zero said no. Respect it.* (division by zero)
+  - *Math said: not in my house* (domain error)
+  - *Easy there, billionaire* (overflow)
+
+  There are 21 lines in all. The full list is at the top of `src/KineticCalculator.jsx`, under `ERROR_ROASTS`.
+  - *Why:* requested: funny instead of polite. The roasts are kept playful, not mean, so it stays fun to share.
+- Long roast lines keep a little extra space from the screen edge.
+
+### Checked
+- 33 automated tests pass. New ones check that every error has roasts short enough for the screen, that a roast never repeats twice in a row, and that the sound pack list is right.
+- In a real browser: the sound menu opens, works with the mouse and the keyboard (arrow keys, Esc), remembers the choice after a reload, fits on a phone and in the extension popup, and shows no errors.
+
+---
+
 ## 1.3.0 — Friendly error messages, Cloudflare Pages hosting, project docs
 
-*10 Dec 2026*
+*10 Dec 2026 · commit `5704f04`*
 
 ### Changed
 - **Error messages read like a person wrote them.** The display used to show a shouted code such as `SYNTAX ERROR`. Now it shows a short line in the theme's text face, with the technical name underneath in small brackets:
