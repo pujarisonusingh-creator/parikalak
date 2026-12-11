@@ -1,6 +1,7 @@
-# Checks every push: runs the tests, builds the web app, and builds the Chrome extension.
-# The extension zip is attached to each run (Actions tab → the run → Artifacts) for download.
-# The website itself is hosted on Cloudflare Pages, which rebuilds on every push (see README).
+# On every push: run the tests, build the website and the Chrome extension, attach the
+# extension zip to the run (Actions tab → the run → Artifacts), and publish the website to
+# GitHub Pages if Pages is switched on (Settings → Pages → Source: GitHub Actions).
+# While Pages is off, the publish step is skipped instead of failing.
 name: Build
 
 on:
@@ -10,6 +11,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -32,3 +37,32 @@ jobs:
         with:
           name: parikalak-chrome-extension
           path: parikalak-chrome-extension.zip
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  pages:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check whether GitHub Pages is switched on
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/${{ github.repository }}/pages" --silent 2>/dev/null; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::GitHub Pages is off, so the website was not published. Turn it on in Settings → Pages → Source: GitHub Actions."
+          fi
+      - name: Publish to GitHub Pages
+        id: deployment
+        if: steps.check.outputs.enabled == 'true'
+        uses: actions/deploy-pages@v4

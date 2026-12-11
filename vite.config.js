@@ -33,6 +33,8 @@ export default defineConfig(({ mode }) =>
         build: {
           outDir: 'dist-extension',
           emptyOutDir: true,
+          // One bundle is right for an extension (it loads from disk); the recorded key sounds make it large.
+          chunkSizeWarningLimit: 1200,
           rollupOptions: { input: { index: resolve('index.html'), popup: resolve('popup.html') } },
         },
       }

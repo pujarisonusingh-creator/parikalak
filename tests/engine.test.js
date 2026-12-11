@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { KEY_SAMPLES } from '../src/keySamples.js';
 import { ERROR_ROASTS, INITIAL_CALC, SOUND_PACKS, pickRoast, evaluateTokens, formatRaw, formatValue, reduceInput } from '../src/KineticCalculator.jsx';
 
 /** Drive the reducer with a keystroke string, e.g. "0.1+0.2=". */
@@ -150,8 +151,14 @@ describe('error roasts', () => {
 });
 
 describe('sound packs', () => {
-  it('offers the theme sound first, then the ASMR packs', () => {
+  it('offers the theme sound first, then the made-in-code packs, then the recorded ones', () => {
     expect(SOUND_PACKS[0].id).toBe('theme');
-    expect(SOUND_PACKS.map((p) => p.id)).toEqual(['theme', 'creamy', 'thocky', 'marbly', 'clicky', 'typewriter', 'bubble']);
+    expect(SOUND_PACKS.map((p) => p.id)).toEqual(['theme', 'creamy', 'thocky', 'clicky', 'bubble', 'satisfying', 'clack', 'rapid']);
+  });
+  it('has a sound strip for every recorded pack', () => {
+    for (const p of SOUND_PACKS.filter((sp) => sp.kind === 'recorded')) {
+      expect(KEY_SAMPLES[p.id]?.length).toBeGreaterThan(10000);
+      expect(atob(KEY_SAMPLES[p.id].slice(0, 8)).startsWith('ID3') || atob(KEY_SAMPLES[p.id].slice(0, 4)).charCodeAt(0) === 0xff).toBe(true);
+    }
   });
 });

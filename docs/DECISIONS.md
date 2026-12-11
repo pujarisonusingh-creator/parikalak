@@ -42,6 +42,16 @@ The dated list of changes is in [CHANGELOG.md](../CHANGELOG.md).
 - **Balanced:** each pack was rendered offline and measured, so none is much louder than the theme sounds.
 - **If you want real recordings later:** they can be added as audio files. Check each file's licence first.
 
+### Recorded sound packs (1.5.0)
+- **Source:** three keyboard-typing recordings that you supplied. Their file names (`yzaak-…-304411`, `soundreality-…-525007`, `virtualzero-…-371229`) follow Pixabay's download naming, so they appear to be from Pixabay. Credit: **yzaak**, **soundreality** and **virtualzero** on Pixabay.
+- **Licence check:** Pixabay's content licence allows sounds to be used inside an app or website, including commercially, without attribution. It does not allow redistributing them as standalone sound files. So the original MP3s are **not** in the repository. Only short cut keystrokes, embedded inside the app, are included. If the recordings came from somewhere else, check that site's licence.
+- **How they're stored:** per pack, ten keystrokes joined into one 3-second "sound strip" with silence between them, as a 96 kbps MP3 in base64 (`src/keySamples.js`). The app decodes it once and finds the keystrokes by the silences. Storing it inside the code keeps the website one self-contained file and keeps the extension working offline.
+- **Why one keystroke per key:** a real keyboard's "A" always sounds like "A". Fixing the keystroke per key, plus a little pitch and volume variation, sounds natural rather than random or robotic.
+- **No release sound** for recorded packs: the recordings already include each key coming back up.
+
+### Fewer, better choices (1.5.0)
+- Marbly and Typewriter were removed after you picked your favourites. A short menu is easier to use than a long one, and the removed packs remain in the 1.4.0 code if wanted.
+
 ---
 
 ## Maths engine
@@ -69,12 +79,12 @@ The dated list of changes is in [CHANGELOG.md](../CHANGELOG.md).
 - **No permissions requested.** Opening a tab doesn't need any, so Chrome shows no warning on install.
 - **No developer account needed** to use it (Load unpacked). The $5 Chrome Web Store registration is only needed to list it publicly.
 
-### Hosting: Cloudflare Pages
-- **History:** GitHub Pages (1.2.0) failed because Pages wasn't switched on in the repository settings, and Claude can't change that. Render (1.2.1) was next, but its free address shows `onrender.com`.
-- **Chosen:** Cloudflare Pages, at `parikalak.pages.dev`.
-- **Why:** free with no bandwidth cap, global CDN, rebuilds automatically on every push, no host brand in the address, and free custom domains later.
-- **Other options:** Vercel (`*.vercel.app`) and Netlify (`*.netlify.app`) work equally well with the same build settings, but both show their name in the address. GitHub Pages (`*.github.io`) works if Pages is switched on in **Settings → Pages**.
-- **Only a custom domain** (for example `parikalak.app`, about $10–15 a year) removes the host name entirely.
+### Hosting: GitHub Pages or Cloudflare Pages
+- **History:** GitHub Pages (1.2.0) failed because Pages wasn't switched on in the repository settings, and Claude can't change that. Render (1.2.1) was next, but its free address shows `onrender.com`. Cloudflare Pages was recommended in 1.3.0.
+- **1.5.0:** GitHub Pages publishing is back as the **easiest** route. It needs one setting in an account you already have (Settings → Pages → Source: GitHub Actions), and the address is `pujarisonusingh-creator.github.io/parikalak`. The workflow checks first whether Pages is on and skips publishing quietly when it isn't, so there's no red ✗.
+- **Cloudflare Pages** remains the option for a cleaner address (`parikalak.pages.dev`), but it needs a free Cloudflare account.
+- **Either one is needed for the phone app:** "Add to Home Screen" needs the calculator at a public web address.
+- **Only a custom domain** (for example `parikalak.app`, about $10–15 a year) removes the host name entirely. Both hosts support one for free.
 
 ### Relative paths everywhere
 - **Why:** with `base: './'` the same build works at a domain root, in a sub-folder (GitHub Pages), inside the extension, or as a Claude artifact.

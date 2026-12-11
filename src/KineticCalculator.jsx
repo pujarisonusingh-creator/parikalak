@@ -14,6 +14,7 @@
  */
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { KEY_SAMPLES } from './keySamples.js';
 import {
   AnimatePresence,
   animate,
@@ -545,16 +546,18 @@ const PENTATONIC = [440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1
 /**
  * Key sound packs. "theme" keeps each theme's own key sounds; the others replace only the
  * key press and release sounds (the "=" chord, error buzz and switch sounds stay with the theme).
- * All are synthesised here, with no audio files, modelled on popular ASMR keyboard sounds.
+ * "made" packs are synthesised in code; "recorded" packs play real keystrokes cut from
+ * keyboard recordings (src/keySamples.js).
  */
 export const SOUND_PACKS = [
-  { id: 'theme', name: 'Theme', note: 'each theme\u2019s own sound' },
-  { id: 'creamy', name: 'Creamy', note: 'smooth, muted, lubed' },
-  { id: 'thocky', name: 'Thocky', note: 'deep, woody thock' },
-  { id: 'marbly', name: 'Marbly', note: 'poppy, glassy clack' },
-  { id: 'clicky', name: 'Clicky', note: 'crisp click and spring' },
-  { id: 'typewriter', name: 'Typewriter', note: 'vintage, bell on =' },
-  { id: 'bubble', name: 'Bubble', note: 'soft water pops' },
+  { id: 'theme', name: 'Theme', note: 'each theme\u2019s own sound', kind: 'made' },
+  { id: 'creamy', name: 'Creamy', note: 'smooth, muted, lubed', kind: 'made' },
+  { id: 'thocky', name: 'Thocky', note: 'deep, woody thock', kind: 'made' },
+  { id: 'clicky', name: 'Clicky', note: 'crisp click and spring', kind: 'made' },
+  { id: 'bubble', name: 'Bubble', note: 'soft water pops', kind: 'made' },
+  { id: 'satisfying', name: 'Satisfying', note: 'deep mechanical', kind: 'recorded' },
+  { id: 'clack', name: 'Clack', note: 'bright, crisp typing', kind: 'recorded' },
+  { id: 'rapid', name: 'Rapid', note: 'fast typist', kind: 'recorded' },
 ];
 
 /** `context` lets tests and demos render into an OfflineAudioContext instead of the speakers. */
@@ -618,6 +621,7 @@ export function createSoundEngine({ context } = {}) {
       wet.connect(out);
     }
     if (!context && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (KEY_SAMPLES[pack]) loadBank(pack);
     return ctx;
   };
 
@@ -816,23 +820,6 @@ export function createSoundEngine({ context } = {}) {
         pb({ t, d: 0.015, type: 'bandpass', f: 700 * k, q: 2, g: 0.12 });
       },
     },
-    /* high, poppy clack, like marbles tapping on stone */
-    marbly: {
-      press(key) {
-        const { t, k, b } = voice(key);
-        pt({ f: 1250 * k * b, f2: 1215 * k * b, t, a: 0.0006, d: 0.05, g: 0.16 });
-        pt({ f: 2650 * k * b, t, a: 0.0006, d: 0.03, g: 0.06 });
-        pt({ f: 3900 * k, t, a: 0.0005, d: 0.015, g: 0.02 });
-        pt({ f: 330 * k * b, f2: 260 * k * b, t, a: 0.001, d: 0.03, g: 0.12 });
-        pb({ t, d: 0.003, type: 'highpass', f: 5000, q: 0.7, g: 0.12 });
-        pb({ t, d: 0.012, type: 'bandpass', f: 900 * k, q: 2, g: 0.12 });
-      },
-      release(key) {
-        const { t, k } = voice(key);
-        pt({ f: 1500 * k, t, a: 0.0006, d: 0.03, g: 0.07 });
-        pb({ t, d: 0.002, type: 'highpass', f: 5000, q: 0.7, g: 0.05 });
-      },
-    },
     /* click-jacket switches: a sharp click, then the bottom-out, then a faint spring */
     clicky: {
       press(key) {
@@ -851,30 +838,6 @@ export function createSoundEngine({ context } = {}) {
         pb({ t, d: 0.01, type: 'bandpass', f: 2200 * k, q: 1.4, g: 0.162 });
       },
     },
-    /* vintage typewriter: type-bar strike and platen thud; "=" rings the bell, AC returns the carriage */
-    typewriter: {
-      press(key) {
-        const { t, k } = voice(key);
-        pb({ t, d: 0.018, type: 'bandpass', f: 2300 * k, q: 1.1, g: 0.55 });
-        pt({ f: 880 * k, f2: 860 * k, t, a: 0.0006, d: 0.07, g: 0.07 });
-        pt({ f: 2770 * k, t, a: 0.0005, d: 0.09, g: 0.02 });
-        pt({ f: 125 * k, f2: 70 * k, t, a: 0.001, d: 0.08, g: 0.3 });
-        pb({ t: t + 0.004, d: 0.035, type: 'lowpass', f: 1300, q: 0.8, g: 0.25 });
-        if (key === 'eq') {
-          pt({ f: 2093, t: t + 0.08, a: 0.001, d: 1.4, g: 0.1 });
-          pt({ f: 5023, t: t + 0.08, a: 0.001, d: 0.5, g: 0.025 });
-          for (let n = 0; n < 8; n += 1) pb({ t: t + 0.2 + n * 0.03, d: 0.006, type: 'bandpass', f: 3200 + n * 90, q: 5, g: 0.1 });
-        }
-        if (key === 'clear') {
-          for (let n = 0; n < 12; n += 1) pb({ t: t + 0.05 + n * 0.018, d: 0.006, type: 'bandpass', f: 2800 + n * 60, q: 5, g: 0.11 });
-        }
-      },
-      release(key) {
-        const { t, k } = voice(key);
-        pb({ t, d: 0.005, type: 'bandpass', f: 3600 * k, q: 4, g: 0.14 });
-        pt({ f: 1900 * k, t, a: 0.0005, d: 0.01, g: 0.01 });
-      },
-    },
     /* bubbles rising in water: the pitch glides upward as each one pops */
     bubble: {
       press(key) {
@@ -888,6 +851,75 @@ export function createSoundEngine({ context } = {}) {
         pt({ f: 520 * k, f2: 1500 * k, t, a: 0.002, d: 0.028, g: 0.12 });
       },
     },
+  };
+
+  /* ---------- recorded packs: decode each sound strip once, then split it into keystrokes ---------- */
+  const SAMPLE_GAIN = 1.1;
+  const banks = {};
+  let pending = null;
+  const findSlices = (buf) => {
+    const x = buf.getChannelData(0);
+    const sr = buf.sampleRate;
+    const quiet = Math.round(sr * 0.05);
+    const slices = [];
+    let start = -1;
+    let silent = 0;
+    for (let n = 0; n < x.length; n += 1) {
+      const loud = Math.abs(x[n]) > 0.004;
+      if (start < 0) {
+        if (Math.abs(x[n]) > 0.02) {
+          start = Math.max(0, n - Math.round(sr * 0.001));
+          silent = 0;
+        }
+      } else if (loud) silent = 0;
+      else if ((silent += 1) > quiet) {
+        slices.push([start / sr, (n - quiet) / sr]);
+        start = -1;
+      }
+    }
+    if (start >= 0) slices.push([start / sr, x.length / sr]);
+    return slices.filter(([a, b]) => b - a > 0.03);
+  };
+  const loadBank = (id) => {
+    if (banks[id] || !KEY_SAMPLES[id]) return banks[id]?.ready;
+    const bin = atob(KEY_SAMPLES[id]);
+    const bytes = new Uint8Array(bin.length);
+    for (let n = 0; n < bin.length; n += 1) bytes[n] = bin.charCodeAt(n);
+    const bank = { buf: null, slices: [] };
+    bank.ready = ctx
+      .decodeAudioData(bytes.buffer)
+      .then((buf) => {
+        bank.buf = buf;
+        bank.slices = findSlices(buf);
+        // A key pressed while the strip was still decoding still gets its sound, if it's recent.
+        if (pending && pending.id === id && ctx.currentTime - pending.at < 0.15) playSample(id, pending.key);
+        pending = null;
+      })
+      .catch(() => {
+        delete banks[id];
+      });
+    banks[id] = bank;
+    return bank.ready;
+  };
+  const playSample = (id, key) => {
+    const bank = banks[id];
+    if (!bank?.buf || !bank.slices.length) {
+      loadBank(id);
+      pending = { id, key, at: ctx.currentTime };
+      return;
+    }
+    let h = 7;
+    for (const c of String(key ?? Math.random())) h = (h * 31 + c.charCodeAt(0)) % 9973;
+    const [a, b] = bank.slices[h % bank.slices.length];
+    const src = ctx.createBufferSource();
+    src.buffer = bank.buf;
+    const rate = jitter(0.05);
+    src.playbackRate.value = rate;
+    const g = ctx.createGain();
+    g.gain.value = SAMPLE_GAIN * jitter(0.2);
+    src.connect(g);
+    g.connect(out);
+    src.start(ctx.currentTime, a, (b - a) / rate);
   };
 
   const SHARED = {
@@ -925,7 +957,13 @@ export function createSoundEngine({ context } = {}) {
       muted = m;
     },
     setPack(id) {
-      pack = PACKS[id] ? id : 'theme';
+      pack = PACKS[id] || KEY_SAMPLES[id] ? id : 'theme';
+      if (ctx && out && KEY_SAMPLES[pack]) loadBank(pack);
+    },
+    /** Resolves once a recorded pack's sounds are decoded (used for offline rendering). */
+    whenReady() {
+      if (!init()) return Promise.resolve();
+      return Promise.resolve(KEY_SAMPLES[pack] ? loadBank(pack) : undefined);
     },
     /** Unlock the AudioContext from inside a user gesture. */
     unlock() {
@@ -937,7 +975,10 @@ export function createSoundEngine({ context } = {}) {
       if (!init()) return;
       try {
         if (SHARED[name]) SHARED[name](profile, arg);
-        else if ((name === 'press' || name === 'release') && pack !== 'theme') PACKS[pack][name](key);
+        else if (name === 'press' && KEY_SAMPLES[pack]) playSample(pack, key);
+        else if (name === 'release' && KEY_SAMPLES[pack]) {
+          /* recorded keystrokes already include the key coming back up */
+        } else if ((name === 'press' || name === 'release') && PACKS[pack]) PACKS[pack][name](key);
         else PROFILES[profile]?.[name]?.(arg);
       } catch {
         /* a dropped sound is never worth breaking the UI */
@@ -2493,14 +2534,20 @@ function SoundPicker({ theme: t, pack, open, setOpen, onPick }) {
               transformOrigin: 'bottom left',
             }}
           >
-            <div className="px-[10px] pb-[6px] pt-[4px] text-[9.5px]" style={{ fontFamily: t.mono, color: d.status, letterSpacing: '0.12em' }}>
-              KEY SOUND
-            </div>
-            {SOUND_PACKS.map((sp) => {
+            {SOUND_PACKS.map((sp, i) => {
               const on = sp.id === current.id;
+              const heading = i === 0 || SOUND_PACKS[i - 1].kind !== sp.kind;
               return (
+                <React.Fragment key={sp.id}>
+                {heading && (
+                  <div
+                    className={`px-[10px] pb-[6px] text-[9.5px] ${i === 0 ? 'pt-[4px]' : 'mt-[4px] pt-[8px]'}`}
+                    style={{ fontFamily: t.mono, color: d.status, letterSpacing: '0.12em', borderTop: i === 0 ? 'none' : `1px solid ${d.paren}` }}
+                  >
+                    {sp.kind === 'made' ? 'KEY SOUND \u00B7 MADE IN CODE' : 'REAL RECORDINGS'}
+                  </div>
+                )}
                 <button
-                  key={sp.id}
                   type="button"
                   role="radio"
                   aria-checked={on}
@@ -2516,6 +2563,7 @@ function SoundPicker({ theme: t, pack, open, setOpen, onPick }) {
                     {sp.note}
                   </span>
                 </button>
+                </React.Fragment>
               );
             })}
           </motion.div>,

@@ -8,9 +8,39 @@ For the reasoning behind bigger design and engineering choices, see [docs/DECISI
 
 ---
 
-## 1.4.0 — ASMR key sounds and roast-style errors
+## 1.5.0 — Real keyboard recordings, a tidier sound menu, GitHub Pages ready
 
 *11 Dec 2026*
+
+### Added
+- **Three recorded sound packs** under a new **REAL RECORDINGS** heading in the sound menu, made from the keyboard recordings you supplied:
+
+  | Pack | Made from | Character |
+  | --- | --- | --- |
+  | Satisfying | `yzaak-keyboard-sound-satisfying` | Deep mechanical |
+  | Clack | `soundreality-keyboard-typing-sfx` | Bright, crisp typing |
+  | Rapid | `virtualzero-keyboard-typing-fast` | A fast typist |
+
+  Ten clean, separated keystrokes were cut from each recording and levelled to the same loudness. Each calculator key always uses the same keystroke, as on a real keyboard, with a slight random change in pitch and volume so repeats don't sound robotic. All three together add about 105 KB.
+  - *Why:* requested ("add the given sounds too").
+- `tools/make-key-samples.py` rebuilds the recorded packs from any typing recordings. It writes `src/keySamples.js`.
+- **GitHub Pages publishing is back,** and it no longer fails. The workflow publishes the website only when Pages is switched on (Settings → Pages → Source: **GitHub Actions**); while it's off, that step is skipped with a note.
+  - *Why:* the phone app needs the calculator online at a public web address, and GitHub Pages is the one-click option in an account you already have.
+
+### Changed
+- **Sound menu trimmed to your picks.** You chose 1 (Theme), 2 (Creamy), 3 (Thocky), 5 (Clicky) and 7 (Bubble), so **Marbly** and **Typewriter** were removed. Anyone who had one of those selected falls back to Theme. They can be restored from the 1.4.0 code if wanted.
+- The menu now has two headings: **MADE IN CODE** and **REAL RECORDINGS**.
+
+### Checked
+- 34 automated tests pass. A new test checks that every recorded pack has its sound strip.
+- Offline render of each recorded pack: every one of the 18 test key presses makes a sound, and the volume matches the other packs.
+- The browser and the extension popup show the new menu, fully visible, with no errors.
+
+---
+
+## 1.4.0 — ASMR key sounds and roast-style errors
+
+*11 Dec 2026 · commit `7c60a27`*
 
 ### Added
 - **Key sound packs.** A new **sound** button in the footer, next to *orbit* and *explode*, opens a small menu with seven options:
